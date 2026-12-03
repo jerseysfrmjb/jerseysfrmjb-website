@@ -261,14 +261,15 @@
     }
   }
 
-  // Only claim "checkout is live" when the server says Shopify checkout is actually
-  // enabled; otherwise leave the temporary "Depop only" notice alone.
+  // Only claim "checkout is live" when the server says Shopify checkout is enabled
+  // AND Shopify is the catalog (catalog_live). Checkout alone is not enough: the
+  // product pages stay "Depop only" unless SHOPIFY_CATALOG_SOURCE=shopify.
   fetch("/api/shopify/cart", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ action: "get" })
-  }).then(response => {
-    if (!response.ok) return;
+  }).then(response => (response.ok ? response.json() : null)).then(data => {
+    if (!data || data.catalog_live !== true) return;
     window.jfbCheckoutLive = true;
     ensureCartInterface({ showBanner: true });
     applyLiveCheckoutCopy();

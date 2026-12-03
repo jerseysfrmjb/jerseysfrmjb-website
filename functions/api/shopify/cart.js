@@ -236,7 +236,8 @@ export async function onRequestPost({ request, env }) {
     const action = cleanId(body.action, 30).toLowerCase();
     const cartId = cleanId(body.cart_id);
     if (action === "get") {
-      if (!cartId) return json({ cart: null });
+      // catalog_live tells shopify-cart.js whether to swap the "Depop only" wording.
+      if (!cartId) return json({ cart: null, catalog_live: catalogFromShopify(env) });
       return json({ cart: await attachProductIds(env, await getCart(env, cartId)) });
     }
     if (action === "create" || action === "add" || action === "buy_now") {

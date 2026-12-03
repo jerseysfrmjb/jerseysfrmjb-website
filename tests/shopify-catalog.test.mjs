@@ -114,6 +114,24 @@ test("cart resolves handle + size to a Shopify variant and refuses sold-out size
   assert.match((await missing.json()).error, /not available/i);
 });
 
+test("checkout probe reports catalog_live only when Shopify is the catalog", async () => {
+  const live = await cartPost({ env: ENV, request: cartRequest({ action: "get" }) });
+  assert.equal(live.status, 200);
+  assert.deepEqual(await live.json(), { cart: null, catalog_live: true });
+
+  // Old setup: checkout switched on but catalog mode off (product pages stay Depop only).
+  const { SHOPIFY_CATALOG_SOURCE, ...checkoutOnly } = ENV;
+  const legacy = await cartPost({ env: { ...checkoutOnly, DB: {} }, request: cartRequest({ action: "get" }) });
+  assert.equal(legacy.status, 200);
+  assert.deepEqual(await legacy.json(), { cart: null, catalog_live: false });
+});
+
+test("shopify-cart.js only swaps the wording when catalog_live is true", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../shopify-cart.js", import.meta.url), "utf8");
+  assert.match(source, /data\.catalog_live !== true\) return;/);
+});
+
 const PRODUCT_WITH_PHOTOS = { ...PRODUCT, images: { nodes: [
   { url: "https://cdn.shopify.com/s/files/front-abc.jpg", altText: "Saka front" },
   { url: "https://cdn.shopify.com/s/files/back-abc.jpg", altText: "Saka back" }
