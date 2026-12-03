@@ -1,5 +1,6 @@
 import { productLandingUrl } from "../../catalog/_products.js";
 import { pinterestEnvironment, siteOrigin } from "./_shared.js";
+import { adminCatalogRowById, trustedImageUrl } from "../_catalogRows.js";
 
 function parseJson(value, fallback) {
   try {
@@ -80,15 +81,7 @@ export async function pinterestDedupeKey(productId, imageUrl, boardId) {
 }
 
 function inventoryImage(env, photo) {
-  const source = String(photo?.src || "").trim();
-  if (!source) return "";
-  try {
-    const origin = siteOrigin(env);
-    const url = new URL(source, `${origin}/`);
-    return url.protocol === "https:" && url.origin === origin ? url.toString() : "";
-  } catch {
-    return "";
-  }
+  return trustedImageUrl(siteOrigin(env), photo?.src);
 }
 
 export async function queueRecord(env, id) {
@@ -128,7 +121,8 @@ export async function createQueueRecord(env, body = {}) {
     throw error;
   }
 
-  const product = await env.DB.prepare(`SELECT id, category, name, size, sizes_json, quantity, photos
+  const shopifyProduct = await adminCatalogRowById(env, productId);
+  const product = shopifyProduct !== undefined ? shopifyProduct : await env.DB.prepare(`SELECT id, category, name, size, sizes_json, quantity, photos
     FROM inventory WHERE id = ? LIMIT 1`).bind(productId).first();
   if (!product) {
     const error = new Error("Inventory product not found.");

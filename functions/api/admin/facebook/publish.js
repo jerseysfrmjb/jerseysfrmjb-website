@@ -9,6 +9,7 @@ import {
   requireFacebookAdmin,
   siteOrigin
 } from "./_shared.js";
+import { trustedImageUrl } from "../_catalogRows.js";
 
 const MAX_PHOTOS = 5;
 const PHOTO_TIMEOUT_MS = 8000;
@@ -17,16 +18,7 @@ const LOOKUP_TIMEOUT_MS = 4000;
 const CLEANUP_TIMEOUT_MS = 2500;
 
 function absolutePhotoUrl(env, photo) {
-  const source = String(photo?.src || photo || "").trim();
-  if (!source) return "";
-  try {
-    const origin = siteOrigin(env);
-    const url = new URL(source, `${origin}/`);
-    if (url.protocol !== "https:" || url.origin !== origin) return "";
-    return url.toString();
-  } catch {
-    return "";
-  }
+  return trustedImageUrl(siteOrigin(env), photo?.src || photo);
 }
 
 async function uploadPhoto(env, pageId, imageUrl) {

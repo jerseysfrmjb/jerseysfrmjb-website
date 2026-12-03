@@ -13,6 +13,7 @@ import {
   markQueuePublished,
   queueRecord
 } from "./_queue.js";
+import { adminCatalogRowById, trustedImageUrl } from "../_catalogRows.js";
 
 function parseJson(value, fallback) {
   try {
@@ -31,11 +32,7 @@ function productLink(env, productId) {
 }
 
 function productImage(env, photo) {
-  const source = String(photo?.src || "").trim();
-  if (!source) return "";
-  const url = new URL(source, `${siteOrigin(env)}/`);
-  if (url.origin !== siteOrigin(env)) return "";
-  return url.toString();
+  return trustedImageUrl(siteOrigin(env), photo?.src);
 }
 
 export async function pinterestImageMediaSource(imageUrl, fetchImage = fetch) {
@@ -116,7 +113,8 @@ export async function onRequestPost(context) {
       return json({ error: "Choose an inventory product and Pinterest board." }, 400);
     }
 
-    const product = await context.env.DB.prepare(`
+    const shopifyProduct = await adminCatalogRowById(context.env, productId);
+    const product = shopifyProduct !== undefined ? shopifyProduct : await context.env.DB.prepare(`
       SELECT id, category, name, size, sizes_json, quantity, photos
       FROM inventory
       WHERE id = ?

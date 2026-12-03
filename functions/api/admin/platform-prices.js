@@ -1,5 +1,6 @@
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
 import { ensureProductPlatformPrices } from "../_inventorySeed.js";
+import { adminCatalogRowById } from "./_catalogRows.js";
 
 const PLATFORMS = ["Depop", "eBay", "Facebook", "Website", "Local", "Other"];
 const PLATFORM_SET = new Set(PLATFORMS);
@@ -32,6 +33,8 @@ async function requireAdmin(context) {
 }
 
 async function productExists(env, productId) {
+  const shopifyProduct = await adminCatalogRowById(env, productId);
+  if (shopifyProduct !== undefined) return Boolean(shopifyProduct);
   return Boolean(
     await env.DB.prepare("SELECT 1 FROM inventory WHERE id = ? LIMIT 1")
       .bind(productId)

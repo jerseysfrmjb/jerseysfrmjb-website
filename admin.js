@@ -1568,7 +1568,7 @@ async function submitQuickSale(event) {
   if (quickSaleStatus) quickSaleStatus.textContent = "Saving sale...";
 
   try {
-    await api("/api/admin/sales", {
+    const saved = await api("/api/admin/sales", {
       method: "POST",
       body: JSON.stringify(payload)
     });
@@ -1580,7 +1580,7 @@ async function submitQuickSale(event) {
     if (quickSaleMatch) quickSaleMatch.innerHTML = `<option value="">Select a matching jersey and size</option>`;
     await loadInventory();
     await loadSales();
-    if (quickSaleStatus) quickSaleStatus.textContent = "Sale recorded and inventory updated.";
+    if (quickSaleStatus) quickSaleStatus.textContent = saved?.stock_note || "Sale recorded and inventory updated.";
   } catch (error) {
     if (quickSaleStatus) quickSaleStatus.textContent = error.message || "Could not record sale.";
   } finally {

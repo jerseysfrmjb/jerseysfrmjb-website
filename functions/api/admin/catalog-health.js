@@ -1,5 +1,6 @@
 import { ensureInventory } from "../_inventorySeed.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
+import { adminCatalogRows } from "./_catalogRows.js";
 
 const CANONICAL_ORIGIN = "https://jerseysfrmjb.com";
 const MARKETPLACE_HOSTS = {
@@ -130,12 +131,16 @@ export async function onRequestGet({ request, env }) {
     if (!(await isAuthorized(request, env))) return unauthorized();
     await ensureInventory(env);
 
-    const result = await env.DB.prepare(`
+    // Shopify products have no eBay/Depop links, so only their photos are checked.
+    const shopifyRows = await adminCatalogRows(env);
+    const checkMarketplaces = !shopifyRows;
+    const products = shopifyRows
+      ? [...shopifyRows].sort((a, b) => String(a.name).localeCompare(String(b.name)))
+      : ((await env.DB.prepare(`
       SELECT id, name, photos, links
       FROM inventory
       ORDER BY name
-    `).all();
-    const products = result.results || [];
+    `).all()).results || []);
     const targets = [];
     const missing = [];
 
@@ -161,7 +166,7 @@ export async function onRequestGet({ request, env }) {
         url
       }));
 
-      for (const [marketplace, key] of [["eBay", "ebay"], ["Depop", "depop"]]) {
+      for (const [marketplace, key] of checkMarketplaces ? [["eBay", "ebay"], ["Depop", "depop"]] : []) {
         const url = String(links?.[key] || "").trim();
         if (!url) {
           missing.push({

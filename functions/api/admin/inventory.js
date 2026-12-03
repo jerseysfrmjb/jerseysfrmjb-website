@@ -2,6 +2,7 @@ import { ensureInventory } from "../_inventorySeed.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
 import { catalogFromShopify } from "../shopify/_catalog.js";
 import { normalizeShopDomain } from "../shopify/_shared.js";
+import { adminCatalogRows } from "./_catalogRows.js";
 
 const FEATURED_LIMIT = 3;
 const SIZE_ORDER = ["24", "26", "28", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
@@ -292,6 +293,8 @@ async function loadLastBulkRestock(env) {
 }
 
 async function loadInventory(env) {
+  const shopifyRows = await adminCatalogRows(env);
+  if (shopifyRows) return shopifyRows.map(parseItem);
   const result = await env.DB.prepare("SELECT * FROM inventory ORDER BY CASE WHEN quantity > 0 THEN 0 ELSE 1 END, category, sort_order, name").all();
   return result.results.map(parseItem);
 }

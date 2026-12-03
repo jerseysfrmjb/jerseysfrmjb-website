@@ -1,6 +1,7 @@
 import { ensureInventory } from "../_inventorySeed.js";
 import { ensureOperationsSchema } from "../_operationsSchema.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
+import { adminCatalogRows } from "./_catalogRows.js";
 
 function csvCell(value) {
   const text = String(value ?? "");
@@ -16,8 +17,31 @@ async function requireAdmin(request, env) {
   return null;
 }
 
+async function shopifyInventoryRows(env, shopifyRows) {
+  const prices = await env.DB.prepare("SELECT product_id, platform, price FROM product_platform_prices").all();
+  const byProduct = new Map();
+  for (const row of prices.results || []) {
+    const entry = byProduct.get(row.product_id) || {};
+    entry[row.platform] = row.price;
+    byProduct.set(row.product_id, entry);
+  }
+  return [...shopifyRows]
+    .sort((a, b) => String(a.category).localeCompare(String(b.category)) || String(a.name).localeCompare(String(b.name)))
+    .map(row => {
+      const platform = byProduct.get(row.id) || {};
+      return {
+        ...row,
+        website_price: platform.Website ?? row.price,
+        facebook_price: platform.Facebook ?? null,
+        ebay_price: platform.eBay ?? null,
+        depop_price: platform.Depop ?? null
+      };
+    });
+}
+
 async function inventoryCsv(env) {
-  const result = await env.DB.prepare(`
+  const shopifyRows = await adminCatalogRows(env);
+  const result = shopifyRows ? { results: await shopifyInventoryRows(env, shopifyRows) } : await env.DB.prepare(`
     SELECT
       inventory.id,
       inventory.name,

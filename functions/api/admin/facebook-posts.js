@@ -1,5 +1,6 @@
 import { ensureInventory } from "../_inventorySeed.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
+import { adminCatalogRows } from "./_catalogRows.js";
 
 const MAX_PRODUCTS = 5;
 const MAX_CAPTION_LENGTH = 6000;
@@ -117,6 +118,11 @@ function normalizeProductIds(value) {
 }
 
 async function selectedProducts(env, productIds) {
+  const shopifyRows = await adminCatalogRows(env);
+  if (shopifyRows) {
+    const shopifyById = new Map(shopifyRows.map(row => [String(row.id), row]));
+    return productIds.map(id => shopifyById.get(id)).filter(Boolean);
+  }
   const placeholders = productIds.map(() => "?").join(", ");
   const result = await env.DB.prepare(`
     SELECT id, name, photos

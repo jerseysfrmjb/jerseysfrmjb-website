@@ -2,6 +2,7 @@ import { ensureInventory } from "../_inventorySeed.js";
 import { ensureAnalyticsSchema } from "../_analyticsSchema.js";
 import { inferProductIdentity } from "../catalog/_products.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
+import { adminCatalogRowById, adminCatalogRows } from "./_catalogRows.js";
 
 const JERSEY_TYPES = ["fan", "retro_short", "retro_long"];
 const CUSTOMIZATIONS = ["base", "nameset_patches"];
@@ -260,8 +261,8 @@ async function loadPlanner(context) {
     searchesResult,
     requestsResult
   ] = await Promise.all([
-    context.env.DB.prepare(`SELECT id, category, name, size, sizes_json, price, quantity, date_added, photos, updated_at
-      FROM inventory ORDER BY sort_order, name`).all(),
+    adminCatalogRows(context.env).then(rows => rows ? { results: rows } : context.env.DB.prepare(`SELECT id, category, name, size, sizes_json, price, quantity, date_added, photos, updated_at
+      FROM inventory ORDER BY sort_order, name`).all()),
     context.env.DB.prepare("SELECT * FROM inventory_suppliers ORDER BY sort_order, name").all(),
     context.env.DB.prepare("SELECT * FROM supplier_price_rules").all(),
     context.env.DB.prepare("SELECT * FROM inventory_planner_overrides").all(),
@@ -499,7 +500,10 @@ async function saveOverride(context, body) {
   if (!productId) throw new Error("Choose a product.");
   if (!JERSEY_TYPES.includes(jerseyType)) throw new Error("Choose a valid jersey type.");
   if (!CUSTOMIZATIONS.includes(customization)) throw new Error("Choose a valid customization.");
-  const exists = await context.env.DB.prepare("SELECT 1 FROM inventory WHERE id = ?").bind(productId).first();
+  const shopifyProduct = await adminCatalogRowById(context.env, productId);
+  const exists = shopifyProduct !== undefined
+    ? shopifyProduct
+    : await context.env.DB.prepare("SELECT 1 FROM inventory WHERE id = ?").bind(productId).first();
   if (!exists) return json({ ok: false, error: "Product not found." }, 404);
   await context.env.DB.prepare(`
     INSERT INTO inventory_planner_overrides

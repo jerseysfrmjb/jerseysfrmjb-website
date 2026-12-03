@@ -1,5 +1,7 @@
 import { ensureInventory } from "../_inventorySeed.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
+import { catalogFromShopify } from "../shopify/_catalog.js";
+import { adminCatalogRowById, SHOPIFY_STOCK_NOTE } from "./_catalogRows.js";
 
 const SIZE_ORDER = ["24", "26", "28", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
 const PLATFORMS = new Set(["Depop", "eBay", "Facebook", "Website", "Local", "Other"]);
@@ -122,6 +124,8 @@ async function setInventoryUpdated(env) {
 
 async function loadProduct(env, productId) {
   if (!productId) return null;
+  const shopifyProduct = await adminCatalogRowById(env, productId);
+  if (shopifyProduct !== undefined) return shopifyProduct;
   return env.DB.prepare("SELECT * FROM inventory WHERE id = ?").bind(String(productId)).first();
 }
 
@@ -211,7 +215,9 @@ async function createSale(request, env) {
   if (!productName) return json({ error: "Product name is required." }, 400);
   if (!size) return json({ error: "Size is required." }, 400);
 
-  if (body.adjust_inventory || body.adjustInventory) {
+  // In Shopify catalog mode the stock lives in Shopify, so the sale is only logged.
+  const shopifyStock = catalogFromShopify(env);
+  if ((body.adjust_inventory || body.adjustInventory) && !shopifyStock) {
     if (!product) return json({ error: "Product ID is required to adjust inventory." }, 400);
     await adjustInventory(env, product, size, -quantity);
   }
@@ -244,7 +250,7 @@ async function createSale(request, env) {
   ).run();
 
   const sale = await env.DB.prepare("SELECT * FROM sales ORDER BY id DESC LIMIT 1").first();
-  return json({ sale }, 201);
+  return json(shopifyStock ? { sale, stock_note: SHOPIFY_STOCK_NOTE } : { sale }, 201);
 }
 
 async function updateSale(request, env) {
@@ -289,7 +295,9 @@ async function deleteSale(request, env) {
   if (!sale) return json({ error: "Sale not found." }, 404);
 
   let restoreWarning = "";
-  if (restoreInventory && sale.product_id) {
+  if (restoreInventory && catalogFromShopify(env)) {
+    restoreWarning = "Sale deleted. Stock lives in Shopify now, so add the jersey back there if needed.";
+  } else if (restoreInventory && sale.product_id) {
     const product = await loadProduct(env, sale.product_id);
     if (product) {
       try {

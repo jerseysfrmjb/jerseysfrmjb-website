@@ -179,3 +179,44 @@ test("sitemap and product feed list Shopify products without the database", asyn
   const body = await feed.json();
   assert.equal(body.product_count, 1);
 });
+test("admin tools read Shopify jerseys in catalog mode and D1 otherwise", async () => {
+  const { adminCatalogRows, adminCatalogRowById, trustedImageUrl } = await import("../functions/api/admin/_catalogRows.js");
+  assert.equal(await adminCatalogRows({ DB: {} }), null);
+  assert.equal(await adminCatalogRowById({ DB: {} }, "x"), undefined);
+
+  resetCatalogCache();
+  mockShopify(catalogHandler);
+  const rows = await adminCatalogRows(ENV);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, PRODUCT.handle);
+  assert.equal(rows[0].price, 55);
+  assert.equal(rows[0].quantity, 2);
+  assert.deepEqual(JSON.parse(rows[0].sizes_json), { M: 2 });
+  assert.equal(JSON.parse(rows[0].photos)[0].src, "https://cdn.shopify.com/s/files/front-abc.jpg");
+  assert.equal((await adminCatalogRowById(ENV, PRODUCT.handle)).name, PRODUCT.title);
+  assert.equal(await adminCatalogRowById(ENV, "nope"), null);
+
+  assert.equal(trustedImageUrl("https://jerseysfrmjb.com", "/images/a.jpg"), "https://jerseysfrmjb.com/images/a.jpg");
+  assert.equal(trustedImageUrl("https://jerseysfrmjb.com", "https://cdn.shopify.com/s/files/a.jpg"), "https://cdn.shopify.com/s/files/a.jpg");
+  assert.equal(trustedImageUrl("https://jerseysfrmjb.com", "https://evil.example/a.jpg"), "");
+  assert.equal(trustedImageUrl("https://jerseysfrmjb.com", "http://cdn.shopify.com/a.jpg"), "");
+});
+
+function fakeDb() {
+  const statement = { bind() { return statement; }, run: async () => ({}), first: async () => null, all: async () => ({ results: [] }) };
+  return { prepare: () => statement };
+}
+
+test("Pinterest queue uses Shopify stock and photos, never sold-out jerseys", async () => {
+  const { createQueueRecord } = await import("../functions/api/admin/pinterest/_queue.js");
+  const soldOut = { ...PRODUCT_WITH_PHOTOS, handle: "sold-out", variants: { nodes: [PRODUCT.variants.nodes[2]] } };
+  resetCatalogCache();
+  mockShopify({ JerseysFrmJBCatalog: () => ({ products: { pageInfo: { hasNextPage: false }, nodes: [PRODUCT_WITH_PHOTOS, soldOut] } }) });
+  const env = { ...ENV, DB: fakeDb() };
+  const base = { board_id: "b1", title: "Saka", description: "Arsenal home jersey" };
+  await assert.rejects(createQueueRecord(env, { ...base, product_id: "sold-out" }), /Sold-out/);
+  await assert.rejects(createQueueRecord(env, { ...base, product_id: "nope" }), /not found/);
+  // An in-stock Shopify jersey with a cdn.shopify.com photo gets past every product check.
+  const failure = await createQueueRecord(env, { ...base, product_id: PRODUCT.handle }).then(() => null, error => error);
+  if (failure) assert.doesNotMatch(String(failure.message), /publishable|not found|Sold-out/);
+});

@@ -97,7 +97,11 @@ const boardsSource = await source("functions", "api", "admin", "pinterest", "boa
 const migration = await source("migrations", "0013_pinterest_pin_queue.sql");
 
 assert.match(queueSource, /SELECT id, category, name, size, sizes_json, quantity, photos\s+FROM inventory/);
-assert.match(queueSource, /url\.origin === origin/);
+// Images must come from the website itself or Shopify's image CDN (catalog mode), nowhere else.
+assert.match(queueSource, /trustedImageUrl\(siteOrigin\(env\), photo\?\.src\)/);
+const catalogRowsSource = await source("functions", "api", "admin", "_catalogRows.js");
+assert.match(catalogRowsSource, /url\.origin === siteOrigin \|\| url\.origin === SHOPIFY_IMAGE_ORIGIN/);
+assert.match(catalogRowsSource, /const SHOPIFY_IMAGE_ORIGIN = "https:\/\/cdn\.shopify\.com";/);
 assert.doesNotMatch(queueSource, /customer_photos|homepage_photos/i, "queue never reads customer-photo storage");
 assert.match(migration, /UNIQUE INDEX[\s\S]*dedupe_key[\s\S]*WHERE allow_duplicate = 0/i);
 assert.match(publishSource, /if \(!mode\.can_publish\)/);
