@@ -668,7 +668,7 @@ function footerMarkup() {
       <div class="footer-brand">
         <img src="/assets/jerseysfrmjb-logo.jpg" alt="JerseysFrmJB logo" width="120" height="120" loading="lazy" decoding="async">
         <a class="footer-main" href="/">JerseysFrmJB</a>
-        <p>200+ Jerseys Sold</p>
+        <p>300+ Jerseys Sold</p>
         <p>Based in Maryland</p>
       </div>
       <nav class="footer-links" aria-label="Footer navigation">
