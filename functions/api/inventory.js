@@ -1,4 +1,5 @@
 import { ensureInventory } from "./_inventorySeed.js";
+import { catalogFromShopify, fetchShopifyCatalog } from "./shopify/_catalog.js";
 
 
 function json(data, status = 200) {
@@ -96,7 +97,32 @@ async function getSetting(env, key, fallback = "") {
   return row?.value ?? fallback;
 }
 
+// When SHOPIFY_CATALOG_SOURCE=shopify, Shopify (not the D1 table) is the source
+// of truth for products, descriptions, prices and stock.
+async function shopifyInventoryResponse(env, request) {
+  try {
+    let items = await fetchShopifyCatalog(env);
+    const url = new URL(request.url);
+    const category = url.searchParams.get("category");
+    if (category) items = items.filter(item => item.category === category);
+    if (url.searchParams.get("featured") === "true") items = items.filter(item => item.featured);
+    let settings = {};
+    if (env.DB) {
+      try {
+        const rows = await env.DB.prepare("SELECT key, value FROM site_settings").all();
+        settings = Object.fromEntries((rows.results || []).map(row => [row.key, row.value]));
+      } catch (error) {
+        settings = {};
+      }
+    }
+    return json({ items, settings, updated_at: settings.inventory_updated_at || "" });
+  } catch (error) {
+    return json({ error: "The jersey catalog is temporarily unavailable." }, 502);
+  }
+}
+
 export async function onRequestGet({ env, request }) {
+  if (catalogFromShopify(env)) return shopifyInventoryResponse(env, request);
   if (!env.DB) {
     return json({ error: "D1 binding missing" }, 503);
   }

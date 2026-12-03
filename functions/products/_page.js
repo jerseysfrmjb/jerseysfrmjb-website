@@ -259,7 +259,7 @@ export function buildProductPageModel(row = {}, options = {}) {
     }];
   });
   const canonicalUrl = productLandingUrl(id, siteOrigin);
-  const description = buildJerseyDescription(row, {
+  const description = String(row.description || "").trim().slice(0, 1200) || buildJerseyDescription(row, {
     identity,
     availableSizes: availableSizes.map(size => size.name)
   });
@@ -268,9 +268,13 @@ export function buildProductPageModel(row = {}, options = {}) {
   const mappedSizes = new Set((Array.isArray(shopifyVariants) ? shopifyVariants : [])
     .filter(variant => variant?.variant_id)
     .map(variant => String(variant.size || "")));
+  // When Shopify is the catalog (SHOPIFY_CATALOG_SOURCE=shopify), the temporary
+  // "Depop only" lock no longer applies to the Shopify checkout.
   const shopify = {
-    available: Boolean(options.shopifyCheckoutEnabled && !PUBLIC_DEPOP_ONLY),
-    enabled: Boolean(options.shopifyCheckoutEnabled && !PUBLIC_DEPOP_ONLY && row.shopify_product_id),
+    available: Boolean(options.shopifyCheckoutEnabled && !PUBLIC_DEPOP_ONLY)
+      || Boolean(options.shopifyCheckoutEnabled && options.catalogFromShopify),
+    enabled: Boolean(options.shopifyCheckoutEnabled && !PUBLIC_DEPOP_ONLY && row.shopify_product_id)
+      || Boolean(options.shopifyCheckoutEnabled && options.catalogFromShopify && row.shopify_product_id),
     price: row.website_price === null || row.website_price === undefined || String(row.website_price).trim() === ""
       ? Number(row.base_price ?? row.price ?? 0)
       : Number(row.website_price),
@@ -281,6 +285,7 @@ export function buildProductPageModel(row = {}, options = {}) {
   return {
     id,
     title,
+    shopifyCatalog: Boolean(options.catalogFromShopify),
     siteOrigin,
     canonicalUrl,
     description,
@@ -454,7 +459,9 @@ function productFaqs(model) {
     },
     {
       question: "Where is checkout completed?",
-      answer: "Shopify checkout and eBay are temporarily unavailable. Purchase available jerseys through the linked Depop listing."
+      answer: model.shopifyCatalog
+        ? "Add your size to the cart and continue to secure checkout. Payment and shipping details are entered securely on Shopify."
+        : "Shopify checkout and eBay are temporarily unavailable. Purchase available jerseys through the linked Depop listing."
     }
   ];
 }
@@ -555,7 +562,7 @@ function marketplaceMarkup(model) {
         <span>Marketplace checkout</span>
         <h2 id="marketplace-heading">Available on</h2>
       </div>
-      <p class="product-marketplace-primary-note">Shopify checkout and eBay are temporarily unavailable. Please purchase through Depop only for now.</p>
+      ${model.shopifyCatalog ? "" : '<p class="product-marketplace-primary-note">Shopify checkout and eBay are temporarily unavailable. Please purchase through Depop only for now.</p>'}
       <div class="product-marketplace-list">
         ${model.marketplaces.map(marketplace => {
           let action = "";
@@ -635,11 +642,11 @@ function headerMarkup(model) {
     </nav>
     ${model?.shopify?.available ? '<button class="site-cart-button" type="button" data-shopify-cart-open aria-label="Open shopping cart">Cart <span data-shopify-cart-count>0</span></button>' : ""}
   </header>
-  <aside class="site-status-banner" role="status" aria-label="Temporary purchase update">
+  ${model?.shopifyCatalog ? "" : `<aside class="site-status-banner" role="status" aria-label="Temporary purchase update">
     <strong>Temporary purchase update</strong>
     <span>Shopify checkout and eBay are unavailable right now. Please purchase through Depop only.</span>
     <a href="https://www.depop.com/jerseysfrmjb/" target="_blank" rel="noopener">Shop on Depop <span aria-hidden="true">&nearr;</span></a>
-  </aside>
+  </aside>`}
   <aside class="drawer" aria-hidden="true">
     <button class="drawer-close" type="button" aria-label="Close menu">&times;</button>
     <a href="/">Home</a>
@@ -784,7 +791,7 @@ export function renderProductPage(model) {
         </section>
         ${marketplaceMarkup(model)}
         ${shopifyCheckoutMarkup(model)}
-        ${model.available && model.marketplaces.length ? '<p class="product-checkout-note">Shopify checkout and eBay are temporarily unavailable. Purchases are completed through Depop only.</p>' : ""}
+        ${model.available && model.marketplaces.length && !model.shopifyCatalog ? '<p class="product-checkout-note">Shopify checkout and eBay are temporarily unavailable. Purchases are completed through Depop only.</p>' : ""}
       </section>
     </article>
     <section class="product-page-support">

@@ -1,3 +1,4 @@
+import { catalogFromShopify, shopifyRows } from "./api/shopify/_catalog.js";
 import {
   categoryLabel,
   extractSeason,
@@ -186,6 +187,7 @@ export function buildSeoProduct(row = {}, options = {}) {
 }
 
 export async function loadSeoRows(env) {
+  if (catalogFromShopify(env)) return shopifyRows(env);
   const result = await env.DB.prepare(`
     SELECT
       inventory.id,

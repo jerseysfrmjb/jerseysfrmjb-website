@@ -1,3 +1,4 @@
+import { catalogFromShopify } from "./api/shopify/_catalog.js";
 import {
   buildSeoProducts,
   entityProducts,
@@ -23,7 +24,7 @@ function htmlResponse(body, status = 200, cacheControl = CACHE_CONTROL) {
 
 export async function seoCollectionResponse(context, kind) {
   const origin = normalizeSiteOrigin(context?.env?.CATALOG_SITE_ORIGIN || context?.request?.url);
-  if (!context?.env?.DB) {
+  if (!context?.env?.DB && !catalogFromShopify(context?.env)) {
     return htmlResponse(renderSeoNotFound(origin), 503, "no-store");
   }
 

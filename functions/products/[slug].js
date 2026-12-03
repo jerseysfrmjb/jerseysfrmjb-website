@@ -10,6 +10,7 @@ import {
 } from "../_seo.js";
 import { ensureShopifySchema } from "../api/shopify/_schema.js";
 import { shopifyConfiguration } from "../api/shopify/_shared.js";
+import { catalogFromShopify, shopifyRowById } from "../api/shopify/_catalog.js";
 
 const DEFAULT_SITE_ORIGIN = "https://jerseysfrmjb.com";
 const PRODUCT_PAGE_CACHE = "public, max-age=60, s-maxage=120, stale-while-revalidate=30";
@@ -114,7 +115,7 @@ async function loadReviewSummary(env, row) {
 
 export async function onRequestGet(context) {
   const origin = siteOrigin(context);
-  if (!context?.env?.DB) {
+  if (!context?.env?.DB && !catalogFromShopify(context?.env)) {
     return htmlResponse(
       renderProductNotFound(origin),
       503,
@@ -129,8 +130,11 @@ export async function onRequestGet(context) {
 
   try {
     const shopify = shopifyConfiguration(context.env);
-    if (shopify.checkout) await ensureShopifySchema(context.env);
-    const row = await loadProduct(context.env, id, shopify.checkout);
+    const catalogMode = catalogFromShopify(context.env);
+    if (shopify.checkout && !catalogMode) await ensureShopifySchema(context.env);
+    const row = catalogMode
+      ? await shopifyRowById(context.env, id)
+      : await loadProduct(context.env, id, shopify.checkout);
     if (!row) return htmlResponse(renderProductNotFound(origin), 404, "no-store");
 
     let recommendations = [];
@@ -148,7 +152,8 @@ export async function onRequestGet(context) {
       siteOrigin: origin,
       relatedProducts: recommendations,
       reviewSummary,
-      shopifyCheckoutEnabled: shopify.checkout
+      shopifyCheckoutEnabled: shopify.checkout,
+      catalogFromShopify: catalogMode
     });
     if (!model?.images?.front) {
       return htmlResponse(renderProductNotFound(origin), 404, "no-store");

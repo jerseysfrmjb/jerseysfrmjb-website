@@ -4,12 +4,12 @@
   const CART_KEY = "jfb_shopify_cart_id";
   const REQUEST_TIMEOUT_MS = 15000;
 
-  function ensureCartInterface() {
+  function ensureCartInterface(options = {}) {
     const header = document.querySelector(".site-header");
     if (header && !header.querySelector("[data-shopify-cart-open]")) {
       header.insertAdjacentHTML("beforeend", '<button class="site-cart-button" type="button" data-shopify-cart-open aria-label="Open shopping cart">Cart <span data-shopify-cart-count>0</span></button>');
     }
-    if (!document.querySelector(".site-checkout-banner")) {
+    if (options.showBanner && !document.querySelector(".site-checkout-banner")) {
       const banner = document.createElement("section");
       banner.className = "site-checkout-banner";
       banner.setAttribute("aria-label", "Website checkout available");
@@ -233,6 +233,46 @@
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && drawer?.classList.contains("open")) closeDrawer();
   });
+
+  // The pages ship with temporary "Depop only" wording (and storefront.js re-applies
+  // it on load). Once the server confirms Shopify checkout is enabled, swap it for
+  // normal checkout wording.
+  function applyLiveCheckoutCopy() {
+    document.querySelectorAll(".site-status-banner").forEach(element => element.remove());
+    document.querySelectorAll(".marketplace-only-promo").forEach(section => {
+      section.classList.remove("marketplace-only-promo");
+      section.classList.add("website-checkout-promo");
+      section.setAttribute("aria-label", "Secure website checkout");
+      section.innerHTML = '<span class="section-kicker">Secure Checkout</span><h2>Ready to order?</h2><p>Choose an available jersey and size, add it to your cart, and check out securely on Shopify.</p>';
+    });
+    document.querySelectorAll(".page-intro").forEach(intro => {
+      intro.textContent = intro.textContent.replace(/purchase through Depop( only)?( for now)?/i, "add it to your cart");
+    });
+    const buyFlow = document.querySelector(".buy-contact-section");
+    if (buyFlow) {
+      buyFlow.querySelector(".section-kicker")?.replaceChildren(document.createTextNode("Secure Checkout"));
+      const intro = buyFlow.querySelector(".buy-flow-heading p");
+      if (intro) intro.textContent = "Choose an available jersey and size, add it to your cart, and check out securely on Shopify.";
+      const finalStep = buyFlow.querySelector(".buy-steps article:last-child");
+      if (finalStep) {
+        finalStep.querySelector("h3")?.replaceChildren(document.createTextNode("Check out securely"));
+        finalStep.querySelector("p")?.replaceChildren(document.createTextNode("Enter payment and shipping details securely on Shopify."));
+      }
+    }
+  }
+
+  // Only claim "checkout is live" when the server says Shopify checkout is actually
+  // enabled; otherwise leave the temporary "Depop only" notice alone.
+  fetch("/api/shopify/cart", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ action: "get" })
+  }).then(response => {
+    if (!response.ok) return;
+    window.jfbCheckoutLive = true;
+    ensureCartInterface({ showBanner: true });
+    applyLiveCheckoutCopy();
+  }).catch(() => {});
 
   if (cartId()) api({ action: "get", cart_id: cartId() }).then(data => saveCart(data.cart)).catch(() => saveCart(null));
 })(window, document);

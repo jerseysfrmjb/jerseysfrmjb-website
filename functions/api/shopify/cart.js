@@ -1,6 +1,7 @@
 import { addCartLine, createCart, getCart, removeCartLine, updateCartAttributes, updateCartLine } from "./_cart.js";
 import { json, sha256, shopifyConfiguration, shopifyGraphql } from "./_shared.js";
 import { discoverShopifyPublication, normalizeSize, publishShopifyProduct } from "./_products.js";
+import { catalogFromShopify, shopifyVariantForSize, shopifyVariantStock } from "./_catalog.js";
 
 const ACTIVATE_PRODUCT_MUTATION = `
   mutation ActivateJerseysFrmJBCheckoutProduct($input: ProductInput!) {
@@ -48,6 +49,7 @@ async function checkoutAttributes(body = {}) {
 
 async function attachProductIds(env, cart) {
   if (!cart?.lines?.length) return cart;
+  if (catalogFromShopify(env)) return { ...cart, lines: cart.lines.map(line => ({ ...line, product_id: "" })) };
   const variantIds = [...new Set(cart.lines.map(line => String(line.variant_id || "")).filter(Boolean))];
   const candidates = [...new Set(variantIds.flatMap(id => [id, id.match(/(?:^|\/)(\d+)$/)?.[1] || ""]).filter(Boolean))];
   const mappings = candidates.length
@@ -70,6 +72,14 @@ async function attachProductIds(env, cart) {
 }
 
 async function mappedVariant(env, productId, size, requestedQuantity) {
+  if (catalogFromShopify(env)) {
+    // Shopify is the catalog: product_id is the Shopify handle.
+    const found = await shopifyVariantForSize(env, productId, size);
+    if (!found?.variantId) throw new Error("That jersey and size are not available.");
+    if (!found.available) throw new Error("That size is sold out.");
+    if (requestedQuantity > found.available) throw new Error("The requested quantity is no longer available.");
+    return { shopify_variant_id: found.variantId, catalog: true };
+  }
   const row = await env.DB.prepare(`
     SELECT inventory.id, inventory.name,
       inventory.size AS inventory_size, inventory.quantity AS inventory_quantity, inventory.sizes_json,
@@ -123,7 +133,7 @@ async function createOrAddCart(env, action, cartId, line, mapping, cartAttribute
     if (action === "add" && cartId && staleCart(error)) {
       return createCart(env, line, { cartAttributes });
     }
-    if (!unpublishedMerchandise(error)) throw error;
+    if (!unpublishedMerchandise(error) || mapping?.catalog) throw error;
     await ensureCheckoutProductPublished(env, mapping);
     const retryDelays = [250, 750, 1500, 2500];
     let retryError = error;
@@ -176,6 +186,11 @@ async function validateAddToCart(env, cartId, line, requestedQuantity) {
 async function validateCartLineQuantity(env, cart, lineId, requestedQuantity) {
   const line = cart?.lines?.find(item => item.id === lineId);
   if (!line?.variant_id) throw new Error("That cart item is no longer available.");
+  if (catalogFromShopify(env)) {
+    const available = await shopifyVariantStock(env, line.variant_id);
+    if (requestedQuantity > available) throw new Error("The requested quantity is no longer available.");
+    return;
+  }
   const mapping = await env.DB.prepare(`
     SELECT variant_mappings.product_id, variant_mappings.size,
       inventory.size AS inventory_size, inventory.quantity AS inventory_quantity, inventory.sizes_json
@@ -212,7 +227,7 @@ function lineInput(variantId, requestedQuantity) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env?.DB) return json({ error: "Inventory is unavailable." }, 503);
+  if (!env?.DB && !catalogFromShopify(env)) return json({ error: "Inventory is unavailable." }, 503);
   const configuration = shopifyConfiguration(env);
   if (!configuration.checkout) return json({ error: "Website checkout is not enabled yet. Please use eBay or Depop." }, 409);
   if (!configuration.storefrontConfigured) return json({ error: "Secure checkout is temporarily unavailable." }, 503);

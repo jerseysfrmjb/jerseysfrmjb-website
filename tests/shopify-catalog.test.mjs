@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { fetchShopifyCatalog, mapShopifyProduct, resetCatalogCache } from "../functions/api/shopify/_catalog.js";
+import { onRequestGet as inventoryGet } from "../functions/api/inventory.js";
+import { onRequestPost as cartPost } from "../functions/api/shopify/cart.js";
+import { onRequestGet as productPageGet } from "../functions/products/[slug].js";
+import { onRequestGet as sitemapGet } from "../functions/sitemap.xml.js";
+import { catalogResponse } from "../functions/api/catalog/_products.js";
+
+const ENV = {
+  SHOPIFY_STORE_DOMAIN: "example-store.myshopify.com",
+  SHOPIFY_API_VERSION: "2026-07",
+  SHOPIFY_STOREFRONT_ACCESS_TOKEN: "test-storefront-token",
+  SHOPIFY_CATALOG_SOURCE: "shopify",
+  SHOPIFY_CHECKOUT_ENABLED: "true"
+};
+
+const PRODUCT = {
+  id: "gid://shopify/Product/1",
+  handle: "club-arsenal-saka-home",
+  title: "Saka #7 | Arsenal Home",
+  description: "My real description of this jersey, condition and fit.",
+  descriptionHtml: "<p>My real description.</p>",
+  productType: "Jersey",
+  tags: ["Club", "featured"],
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-02T00:00:00Z",
+  availableForSale: true,
+  images: { nodes: [{ url: "https://cdn.shopify.com/a.jpg", altText: null }] },
+  variants: { nodes: [
+    { id: "gid://shopify/ProductVariant/11", title: "S", availableForSale: true, quantityAvailable: 0, price: { amount: "55.0" }, selectedOptions: [{ name: "Size", value: "S" }] },
+    { id: "gid://shopify/ProductVariant/12", title: "M", availableForSale: true, quantityAvailable: 2, price: { amount: "55.0" }, selectedOptions: [{ name: "Size", value: "M" }] },
+    { id: "gid://shopify/ProductVariant/13", title: "XL", availableForSale: false, quantityAvailable: 0, price: { amount: "60.0" }, selectedOptions: [{ name: "Size", value: "XL" }] }
+  ] }
+};
+
+function mockShopify(handlers = {}) {
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const { query, variables } = JSON.parse(init.body);
+    const name = query.match(/(?:query|mutation)\s+(\w+)/)?.[1];
+    calls.push({ name, variables });
+    const data = handlers[name]?.(variables);
+    return new Response(JSON.stringify({ data: data ?? {} }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  return calls;
+}
+
+test("maps a Shopify product into the storefront item shape", () => {
+  const item = mapShopifyProduct(PRODUCT, 0, Date.parse("2026-06-01"));
+  assert.equal(item.id, "club-arsenal-saka-home");
+  assert.equal(item.category, "club");
+  assert.deepEqual(item.sizes, { M: 1 });
+  assert.equal(item.size, "M");
+  assert.equal(item.available, true);
+  assert.equal(item.price, 55);
+  assert.equal(item.featured, true);
+  assert.equal(item.new_arrival, false);
+  assert.equal(item.photos[0].alt, "Saka #7 | Arsenal Home");
+  assert.equal(item.variant_ids.M, "gid://shopify/ProductVariant/12");
+});
+
+test("sold-out product is unavailable and sorted last", async () => {
+  resetCatalogCache();
+  const soldOut = { ...PRODUCT, id: "gid://shopify/Product/2", handle: "sold", variants: { nodes: [PRODUCT.variants.nodes[2]] } };
+  mockShopify({ JerseysFrmJBCatalog: () => ({ products: { pageInfo: { hasNextPage: false }, nodes: [soldOut, PRODUCT] } }) });
+  const items = await fetchShopifyCatalog(ENV, { fresh: true });
+  assert.deepEqual(items.map(item => [item.id, item.available]), [["club-arsenal-saka-home", true], ["sold", false]]);
+});
+
+test("inventory endpoint serves Shopify items with filters and no D1", async () => {
+  resetCatalogCache();
+  mockShopify({ JerseysFrmJBCatalog: () => ({ products: { pageInfo: { hasNextPage: false }, nodes: [PRODUCT] } }) });
+  const response = await inventoryGet({ env: ENV, request: new Request("https://x.test/api/inventory?category=retro") });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).items, []);
+  const featured = await inventoryGet({ env: ENV, request: new Request("https://x.test/api/inventory?featured=true") });
+  assert.equal((await featured.json()).items.length, 1);
+});
+
+test("inventory endpoint reports a Shopify outage instead of stale data", async () => {
+  resetCatalogCache();
+  globalThis.fetch = async () => new Response("{}", { status: 503 });
+  const response = await inventoryGet({ env: { ...ENV, SHOPIFY_STORE_DOMAIN: "other.myshopify.com" }, request: new Request("https://x.test/api/inventory") });
+  assert.equal(response.status, 502);
+});
+
+function cartRequest(body) {
+  return new Request("https://x.test/api/shopify/cart", { method: "POST", body: JSON.stringify(body) });
+}
+
+test("cart resolves handle + size to a Shopify variant and refuses sold-out sizes", async () => {
+  const calls = mockShopify({
+    JerseysFrmJBProduct: ({ handle }) => ({ product: handle === PRODUCT.handle ? PRODUCT : null }),
+    JerseysFrmJBCartCreate: ({ input }) => ({
+      cartCreate: { userErrors: [], cart: { id: "gid://shopify/Cart/c1", checkoutUrl: "https://shop.example.com/checkout/c1", totalQuantity: 1, cost: { subtotalAmount: { amount: "55.0", currencyCode: "USD" }, totalAmount: { amount: "55.0", currencyCode: "USD" } }, lines: { nodes: [{ id: "line1", quantity: 1, cost: { totalAmount: { amount: "55.0", currencyCode: "USD" } }, merchandise: { id: input.lines[0].merchandiseId, title: "M", sku: "", product: { title: PRODUCT.title }, image: null } }] } } }
+    })
+  });
+  const ok = await cartPost({ env: ENV, request: cartRequest({ action: "create", product_id: PRODUCT.handle, size: "M", quantity: 1 }) });
+  assert.equal(ok.status, 200);
+  const body = await ok.json();
+  assert.equal(body.cart.id, "gid://shopify/Cart/c1");
+  assert.equal(calls.find(call => call.name === "JerseysFrmJBCartCreate").variables.input.lines[0].merchandiseId, "gid://shopify/ProductVariant/12");
+
+  const soldOut = await cartPost({ env: ENV, request: cartRequest({ action: "create", product_id: PRODUCT.handle, size: "XL", quantity: 1 }) });
+  assert.equal(soldOut.status, 502);
+  assert.match((await soldOut.json()).error, /sold out/i);
+
+  const tooMany = await cartPost({ env: ENV, request: cartRequest({ action: "create", product_id: PRODUCT.handle, size: "M", quantity: 5 }) });
+  assert.match((await tooMany.json()).error, /no longer available/i);
+
+  const missing = await cartPost({ env: ENV, request: cartRequest({ action: "create", product_id: "nope", size: "M", quantity: 1 }) });
+  assert.match((await missing.json()).error, /not available/i);
+});
+
+const PRODUCT_WITH_PHOTOS = { ...PRODUCT, images: { nodes: [
+  { url: "https://cdn.shopify.com/s/files/front-abc.jpg", altText: "Saka front" },
+  { url: "https://cdn.shopify.com/s/files/back-abc.jpg", altText: "Saka back" }
+] } };
+const catalogHandler = { JerseysFrmJBCatalog: () => ({ products: { pageInfo: { hasNextPage: false }, nodes: [PRODUCT_WITH_PHOTOS] } }) };
+
+test("product page renders from Shopify with the real description and checkout, no database", async () => {
+  resetCatalogCache();
+  mockShopify(catalogHandler);
+  const response = await productPageGet({ env: ENV, params: { slug: PRODUCT.handle }, request: new Request("https://jerseysfrmjb.com/products/" + PRODUCT.handle) });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /My real description of this jersey/);
+  assert.match(html, /data-shopify-add/);
+  assert.match(html, /cdn\.shopify\.com\/s\/files\/front-abc\.jpg/);
+  assert.doesNotMatch(html, /Depop Only/i);
+});
+
+test("unknown handle gives a 404 page", async () => {
+  resetCatalogCache();
+  mockShopify(catalogHandler);
+  const response = await productPageGet({ env: ENV, params: { slug: "not-a-product" }, request: new Request("https://jerseysfrmjb.com/products/not-a-product") });
+  assert.equal(response.status, 404);
+});
+
+test("sitemap and product feed list Shopify products without the database", async () => {
+  resetCatalogCache();
+  mockShopify(catalogHandler);
+  const sitemap = await sitemapGet({ env: ENV, request: new Request("https://jerseysfrmjb.com/sitemap.xml") });
+  assert.equal(sitemap.status, 200);
+  assert.match(await sitemap.text(), /products\/club-arsenal-saka-home/);
+  const feed = await catalogResponse({ env: ENV, request: new Request("https://jerseysfrmjb.com/api/catalog/products.json") }, "json");
+  assert.equal(feed.status, 200);
+  const body = await feed.json();
+  assert.equal(body.product_count, 1);
+});

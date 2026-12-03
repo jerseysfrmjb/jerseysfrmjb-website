@@ -1,3 +1,4 @@
+import { catalogFromShopify } from "./api/shopify/_catalog.js";
 import {
   buildSeoProducts,
   entityCollections,
@@ -50,7 +51,7 @@ function sitemapEntry(url, options = {}) {
 }
 
 export async function onRequestGet(context) {
-  if (!context?.env?.DB) {
+  if (!context?.env?.DB && !catalogFromShopify(context?.env)) {
     return new Response("Sitemap database is unavailable.", {
       status: 503,
       headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" }

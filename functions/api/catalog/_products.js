@@ -1,3 +1,4 @@
+import { catalogFromShopify, shopifyRows } from "../shopify/_catalog.js";
 const DEFAULT_SITE_ORIGIN = "https://jerseysfrmjb.com";
 const CURRENCY = "USD";
 const CACHE_CONTROL = "public, max-age=300, s-maxage=300, stale-while-revalidate=60";
@@ -419,6 +420,7 @@ export function productsToCsv(products = []) {
 }
 
 export async function loadCatalogRows(env) {
+  if (catalogFromShopify(env)) return shopifyRows(env);
   const result = await env.DB.prepare(`
     SELECT
       inventory.id,
@@ -469,7 +471,7 @@ function errorResponse(message, status) {
 }
 
 export async function catalogResponse(context, format) {
-  if (!context?.env?.DB) {
+  if (!context?.env?.DB && !catalogFromShopify(context?.env)) {
     return errorResponse("Catalog database is unavailable.", 503);
   }
 
