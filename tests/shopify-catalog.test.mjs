@@ -132,6 +132,17 @@ test("shopify-cart.js only swaps the wording when catalog_live is true", async (
   assert.match(source, /data\.catalog_live !== true\) return;/);
 });
 
+test("admin hides D1 inventory tools and Shopify sync in catalog mode", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const adminJs = await readFile(new URL("../admin.js", import.meta.url), "utf8");
+  const adminApi = await readFile(new URL("../functions/api/admin/inventory.js", import.meta.url), "utf8");
+  assert.match(adminApi, /catalog_source: catalogFromShopify\(env\) \? "shopify" : "d1"/);
+  assert.match(adminJs, /if \(data\.catalog_source === "shopify"\) applyShopifyCatalogMode/);
+  assert.match(adminJs, /SHOPIFY_MANAGED_TABS = \["inventory", "bulk"\]/);
+  assert.match(adminJs, /"data-shopify-sync-all"/);
+  assert.match(adminJs, /section\.dataset\.adminSection !== tab \|\| section\.hasAttribute\("data-shopify-managed"\)/);
+});
+
 const PRODUCT_WITH_PHOTOS = { ...PRODUCT, images: { nodes: [
   { url: "https://cdn.shopify.com/s/files/front-abc.jpg", altText: "Saka front" },
   { url: "https://cdn.shopify.com/s/files/back-abc.jpg", altText: "Saka back" }

@@ -253,7 +253,7 @@ function setAdminTab(tab = "dashboard") {
   adminTabs.forEach(button => button.classList.toggle("active", button.dataset.adminTab === tab));
   if (adminMobileTab) adminMobileTab.value = tab;
   adminSections.forEach(section => {
-    section.hidden = section.dataset.adminSection !== tab;
+    section.hidden = section.dataset.adminSection !== tab || section.hasAttribute("data-shopify-managed");
   });
   if (tab === "sales" && !salesLoaded) loadSales();
   if (tab === "analytics" && !analyticsLoaded) loadAnalytics();
@@ -3690,7 +3690,49 @@ function render() {
   renderFeaturedPreview();
 }
 
+// When SHOPIFY_CATALOG_SOURCE=shopify, products, stock and featured jerseys are
+// managed in Shopify admin. Hide the old D1 inventory tools (and the D1 -> Shopify
+// sync, which would copy old jerseys into the store). Messages, analytics, sales,
+// social tools, the homepage banner and Shopify orders stay available.
+const SHOPIFY_MANAGED_TABS = ["inventory", "bulk"];
+let shopifyCatalogModeApplied = false;
+
+function applyShopifyCatalogMode(storeDomain = "") {
+  if (shopifyCatalogModeApplied) return;
+  shopifyCatalogModeApplied = true;
+  SHOPIFY_MANAGED_TABS.forEach(tab => {
+    document.querySelectorAll(`[data-admin-tab="${tab}"]`).forEach(button => { button.hidden = true; });
+    adminMobileTab?.querySelector(`option[value="${tab}"]`)?.remove();
+    document.querySelectorAll(`[data-admin-section="${tab}"]`).forEach(section => section.setAttribute("data-shopify-managed", ""));
+  });
+  [".admin-summary-panel", ".admin-quick-panel", ".admin-featured-panel", ".shopify-admin-sync", ".shopify-admin-counts", "[data-shopify-preview-results]"]
+    .forEach(selector => document.querySelectorAll(selector).forEach(element => {
+      element.setAttribute("data-shopify-managed", "");
+      element.hidden = true;
+    }));
+  ["data-shopify-preview-all", "data-shopify-sync-all", "data-shopify-retry-sync"]
+    .forEach(attribute => document.querySelectorAll(`[${attribute}]`).forEach(button => { button.hidden = true; }));
+  const shopifyIntro = document.querySelector(".shopify-admin-head p");
+  if (shopifyIntro) shopifyIntro.textContent = "Shopify is the source of truth for products, prices, photos and stock. Product sync from this admin is turned off.";
+  const topbarIntro = document.querySelector(".admin-topbar p");
+  if (topbarIntro) topbarIntro.textContent = "Jerseys, prices, photos and stock are managed in Shopify.";
+  const productsUrl = storeDomain ? `https://${storeDomain}/admin/products` : "https://admin.shopify.com";
+  if (!document.querySelector("[data-shopify-catalog-note]")) {
+    const note = document.createElement("section");
+    note.className = "admin-summary-panel admin-shopify-catalog-note";
+    note.setAttribute("data-admin-section", "dashboard");
+    note.setAttribute("data-shopify-catalog-note", "");
+    note.innerHTML = `<div><span class="section-kicker">Products</span><h2>Managed in Shopify</h2><p>Add jerseys, change prices, photos and stock, and choose featured jerseys (tag <strong>featured</strong>) in Shopify admin. Changes show on the website within a minute.</p></div><a class="shop-button" href="${escapeHtml(productsUrl)}" target="_blank" rel="noopener">Open Shopify Products</a>`;
+    const tabs = document.querySelector(".admin-mobile-section-control") || document.querySelector(".admin-section-tabs");
+    tabs?.insertAdjacentElement("afterend", note);
+    adminSections.push(note);
+  }
+  if (SHOPIFY_MANAGED_TABS.includes(currentAdminTab)) currentAdminTab = "dashboard";
+  setAdminTab(currentAdminTab || "dashboard");
+}
+
 function applyAdminData(data) {
+  if (data.catalog_source === "shopify") applyShopifyCatalogMode(data.shopify_store_domain);
   if (Array.isArray(data.items)) inventory = data.items;
   if (data.item) inventory = inventory.map(item => item.id === data.item.id ? data.item : item);
   if (data.settings) settings = data.settings;

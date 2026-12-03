@@ -1,5 +1,7 @@
 import { ensureInventory } from "../_inventorySeed.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
+import { catalogFromShopify } from "../shopify/_catalog.js";
+import { normalizeShopDomain } from "../shopify/_shared.js";
 
 const FEATURED_LIMIT = 3;
 const SIZE_ORDER = ["24", "26", "28", "S", "M", "L", "XL", "2XL", "3XL", "4XL"];
@@ -312,7 +314,12 @@ async function handleGet({ request, env }) {
   if (!(await isAuthorized(request, env))) return unauthorized();
   await ensureInventory(env);
 
-  return json(await fullAdminPayload(env));
+  // Tells admin.js to hide the old D1 inventory tools when Shopify is the catalog.
+  return json({
+    ...(await fullAdminPayload(env)),
+    catalog_source: catalogFromShopify(env) ? "shopify" : "d1",
+    shopify_store_domain: normalizeShopDomain(env.SHOPIFY_STORE_DOMAIN)
+  });
 }
 
 async function saveRestockPreset(env, preset = {}) {
