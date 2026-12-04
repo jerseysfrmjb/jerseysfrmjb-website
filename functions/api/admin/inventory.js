@@ -307,6 +307,9 @@ async function fullAdminPayload(env, extra = {}) {
     sizeOptions: SIZE_ORDER,
     restockPresets: await loadRestockPresets(env),
     lastBulkRestock: await loadLastBulkRestock(env),
+    // Tells admin.js to hide the old D1 inventory tools when Shopify is the catalog.
+    catalog_source: catalogFromShopify(env) ? "shopify" : "d1",
+    shopify_store_domain: normalizeShopDomain(env.SHOPIFY_STORE_DOMAIN),
     ...extra
   };
 }

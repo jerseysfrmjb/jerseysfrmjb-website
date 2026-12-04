@@ -3962,7 +3962,14 @@ saveFeaturedSettings?.addEventListener("click", async () => {
 });
 
 saveBanner?.addEventListener("click", async () => {
-  statusLine.textContent = "Saving banner...";
+  // The main status line lives on the Inventory tab, so also report next to the button.
+  const bannerStatus = document.querySelector("[data-banner-status]");
+  const showBannerStatus = message => {
+    statusLine.textContent = message;
+    if (bannerStatus) bannerStatus.textContent = message;
+  };
+  showBannerStatus("Saving banner...");
+  saveBanner.disabled = true;
   try {
     const data = await api("/api/admin/inventory", {
       method: "PATCH",
@@ -3975,10 +3982,12 @@ saveBanner?.addEventListener("click", async () => {
       })
     });
     applyAdminData(data);
-    statusLine.textContent = "Banner saved.";
     render();
+    showBannerStatus("Banner saved. Refresh the homepage to see it.");
   } catch (error) {
-    statusLine.textContent = error.message;
+    showBannerStatus(`Banner not saved: ${error.message || "unknown error"}. If it says Not authorized, log in again and retry.`);
+  } finally {
+    saveBanner.disabled = false;
   }
 });
 
