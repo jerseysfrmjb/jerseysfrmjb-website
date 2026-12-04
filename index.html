@@ -30,6 +30,9 @@
   <script src="analytics.js?v=conversion-funnel-1" defer></script>
   <script src="storefront.js?v=checkout-promo-1" defer></script>
   <script src="shopify-cart.js?v=checkout-promo-1" defer></script>
+  <link rel="stylesheet" href="home-refresh.css?v=1">
+  <script>try{window.jfbReturningVisitor=!!localStorage.getItem("jerseys_analytics_visitor")}catch(e){}</script>
+  <script src="home-refresh.js?v=1" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -66,27 +69,27 @@
   <div class="drawer-backdrop"></div>
 
   <main>
-    <section class="home-hero">
-      <div class="hero-box">
-        <span class="hero-eyebrow">Maryland Based &bull; Shipping Available</span>
-        <h1>JerseysFrmJB</h1>
-        <p>Club &bull; Retro &bull; International Team Jerseys</p>
+    <section class="home-hero refresh-hero">
+      <div class="refresh-hero-copy">
+        <div class="hero-box">
+          <span class="hero-eyebrow refresh-eyebrow"><i class="live-dot" aria-hidden="true"></i><span data-hero-eyebrow>New look &bull; Fresh jerseys just dropped</span></span>
+          <h1><span class="refresh-brand">JerseysFrmJB</span> Fresh kits. <em>Shipped fast.</em></h1>
+          <p>Club, World Cup, retro &amp; kids jerseys, hand-picked and shipped from Maryland. 300+ sold with 100% positive feedback.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="shop-button hero-shop" href="#new-arrivals">Shop New Arrivals <span aria-hidden="true">&darr;</span></a>
+          <a class="shop-button hero-shop hero-shop-secondary" href="/shop-all?stock=available#inventory">Browse All Jerseys</a>
+        </div>
+        <a class="refresh-depop-link" href="https://www.depop.com/jerseysfrmjb/" target="_blank" rel="noopener">Also on Depop <span aria-hidden="true">&nearr;</span></a>
       </div>
-      <div class="hero-actions">
-        <a class="shop-button hero-shop" href="/shop-all?stock=available#inventory">Shop Available Jerseys</a>
-        <a class="shop-button hero-shop hero-shop-secondary" href="https://www.depop.com/jerseysfrmjb/" target="_blank" rel="noopener">Shop on Depop <span aria-hidden="true">&nearr;</span></a>
-      </div>
-      <div class="hero-badges">
-        <div><span>01</span><strong>Curated Drops</strong><small>Club, country &amp; retro</small></div>
-        <div><span>02</span><strong>Trusted Seller</strong><small>Verified marketplace feedback</small></div>
-      </div>
+      <div class="hero-showcase" data-hero-showcase aria-label="Jerseys in the shop right now"></div>
     </section>
 
-    <section class="brand-stats" aria-label="Store stats">
-      <div><span>&#9733;</span><strong>300+ Jerseys Sold</strong></div>
-      <div><span>&#9989;</span><strong>100% Positive Feedback</strong></div>
-      <div><span>&#128230;</span><strong>Fast Shipping</strong></div>
-      <div><span>&#128293;</span><strong>New Jerseys Available</strong></div>
+    <section class="brand-stats refresh-trust" aria-label="Why shop with JerseysFrmJB">
+      <div><span aria-hidden="true">&#9733;</span><strong>300+ Jerseys Sold</strong><small>Across eBay, Depop &amp; direct</small></div>
+      <div><span aria-hidden="true">&#10003;</span><strong>100% Positive Feedback</strong><small>Real buyer reviews below</small></div>
+      <div><span aria-hidden="true">&#128230;</span><strong>Ships Same or Next Day</strong><small>Tracked USPS shipping</small></div>
+      <div><span aria-hidden="true">&#128274;</span><strong>Secure Checkout</strong><small data-trust-checkout>Fast, safe ordering</small></div>
     </section>
     <section class="restock-ticker" aria-label="Restock ticker">
       <div class="ticker-track">
@@ -102,6 +105,27 @@
           <p>Available in Small, Medium, Large &amp; XL. DM <a href="https://www.instagram.com/jerseysfrmjb/" target="_blank" rel="noopener">@jerseysfrmjb</a> directly for quick questions, or tap Message or Request to send a detailed request.</p>
         </div>
       </aside>
+    </section>
+
+    <section class="new-arrivals" id="new-arrivals" aria-labelledby="new-arrivals-title" data-new-arrivals>
+      <div class="na-head">
+        <div>
+          <span class="na-kicker" data-na-kicker>Just dropped</span>
+          <h2 id="new-arrivals-title">New Arrivals</h2>
+          <p>The latest jerseys added to the shop. Sizes are limited, so grab yours before it's gone.</p>
+        </div>
+        <div class="na-controls">
+          <button type="button" data-na-prev aria-label="Scroll new arrivals back">&lsaquo;</button>
+          <button type="button" data-na-next aria-label="Scroll new arrivals forward">&rsaquo;</button>
+          <a class="na-all" href="/shop-all?stock=available#inventory">View all <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+      <div class="na-track" data-na-track tabindex="0" aria-label="New arrival jerseys">
+        <div class="na-card na-skeleton" aria-hidden="true"></div>
+        <div class="na-card na-skeleton" aria-hidden="true"></div>
+        <div class="na-card na-skeleton" aria-hidden="true"></div>
+        <div class="na-card na-skeleton" aria-hidden="true"></div>
+      </div>
     </section>
 
     <section class="home-section category-section">

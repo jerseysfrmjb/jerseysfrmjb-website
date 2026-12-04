@@ -273,6 +273,7 @@
     window.jfbCheckoutLive = true;
     ensureCartInterface({ showBanner: true });
     applyLiveCheckoutCopy();
+    document.dispatchEvent(new CustomEvent("jfb:checkout-live"));
   }).catch(() => {});
 
   if (cartId()) api({ action: "get", cart_id: cartId() }).then(data => saveCart(data.cart)).catch(() => saveCart(null));

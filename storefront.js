@@ -104,6 +104,11 @@ function responsiveInventoryImage(src = "", alt = "", options = {}) {
   const match = normalized.match(/^assets\/inventory\/(.+)\.(?:jpe?g|png)$/i);
   const loading = options.loading || "lazy";
   const extra = options.fetchpriority ? ` fetchpriority="${escapeHtml(options.fetchpriority)}"` : "";
+  if (!match && /^https:\/\/cdn\.shopify\.com\//i.test(original)) {
+    // Shopify's image CDN resizes on request, so phones download smaller files.
+    const sized = width => `${original}${original.includes("?") ? "&" : "?"}width=${width}`;
+    return `<img src="${escapeHtml(sized(900))}" srcset="${escapeHtml(sized(480))} 480w, ${escapeHtml(sized(900))} 900w, ${escapeHtml(sized(1280))} 1280w" sizes="${escapeHtml(options.sizes || "(max-width: 540px) 50vw, (max-width: 900px) 50vw, 440px")}" alt="${escapeHtml(alt)}" title="${escapeHtml(alt)}" width="1280" height="1280" loading="${escapeHtml(loading)}" decoding="async"${extra}>`;
+  }
   if (!match) return `<img src="${escapeHtml(original)}" alt="${escapeHtml(alt)}" title="${escapeHtml(alt)}" width="1280" height="1280" loading="${escapeHtml(loading)}" decoding="async"${extra}>`;
   const base = `/assets/inventory/responsive/${match[1]}`;
   const revision = INVENTORY_IMAGE_REVISIONS.get(normalized);
@@ -576,6 +581,27 @@ function fetchHomepageInventory() {
   return homepageInventoryRequest;
 }
 
+// Full catalog, shared by New Arrivals, the hero showcase and the featured fallback.
+let allInventoryRequest = null;
+
+function fetchAllInventory() {
+  if (!allInventoryRequest) allInventoryRequest = fetchInventory();
+  return allInventoryRequest;
+}
+
+// When no jersey is marked featured (Shopify tag "featured"), show one available
+// jersey from each category instead of an empty section.
+function fallbackFeaturedItems(items = []) {
+  const available = items.filter(isAvailable);
+  const picks = [];
+  for (const category of ["world", "club", "retro", "kids"]) {
+    const match = available.find(item => item.category === category && !picks.includes(item));
+    if (match) picks.push(match);
+    if (picks.length === 3) return picks;
+  }
+  return [...picks, ...available.filter(item => !picks.includes(item))].slice(0, 3);
+}
+
 function applyHomepageBanner(message = "") {
   const banner = document.querySelector(".restock-banner");
   if (!banner || !message.trim()) return;
@@ -1036,10 +1062,14 @@ async function renderFeaturedGrid() {
     grid.innerHTML = `<p class="inventory-error" role="alert">${escapeHtml(data.error)}</p>`;
     return;
   }
-  const items = [...(data.items || [])]
+  let items = [...(data.items || [])]
     .filter(item => item.featured && isAvailable(item))
     .sort((a, b) => Number(a.featured_order || 999) - Number(b.featured_order || 999))
     .slice(0, 3);
+  if (!items.length) {
+    const all = await fetchAllInventory();
+    items = fallbackFeaturedItems(all.items || []);
+  }
   items.forEach(item => STOREFRONT_PRODUCTS.set(String(item.id), item));
   grid.innerHTML = items.length
     ? items.map(renderFeaturedCard).join("")
