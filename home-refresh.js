@@ -199,10 +199,17 @@
     if (!document.querySelector(".refresh-hero")) return;
     if (window.jfbCheckoutLive) applyLiveCopy();
     document.addEventListener("jfb:checkout-live", applyLiveCopy);
+    // Backup in case an older cached shopify-cart.js never sends the event.
+    window.setTimeout(() => { if (window.jfbCheckoutLive) applyLiveCopy(); }, 2500);
     initReveal();
     window.setTimeout(showUpdateNote, 2200);
-    if (typeof fetchAllInventory !== "function") return;
-    const data = await fetchAllInventory();
+    if (typeof isAvailable !== "function" || typeof escapeHtml !== "function") return;
+    // fetchAllInventory comes from the new storefront.js; fall back if an old copy is cached.
+    const data = typeof fetchAllInventory === "function"
+      ? await fetchAllInventory()
+      : await fetch("/api/inventory", { cache: "no-store", headers: { Accept: "application/json" } })
+        .then(response => (response.ok ? response.json() : {}))
+        .catch(() => ({}));
     const items = data?.items || [];
     renderShowcase(items);
     renderNewArrivals(items);
