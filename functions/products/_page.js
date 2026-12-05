@@ -775,7 +775,7 @@ export function renderProductPage(model) {
         </div>
         <h1>${escapeHtml(model.title)}</h1>
         <p class="product-detail-description">${escapeHtml(model.description)}</p>
-        ${model.reviewSummary?.count > 0 ? `<p class="product-rating-summary" aria-label="${escapeHtml(`${Number(model.reviewSummary.rating).toFixed(1)} out of 5 from ${model.reviewSummary.count} approved reviews`)}"><span aria-hidden="true">★★★★★</span> ${escapeHtml(Number(model.reviewSummary.rating).toFixed(1))} · ${escapeHtml(model.reviewSummary.count)} approved ${model.reviewSummary.count === 1 ? "review" : "reviews"}</p>` : ""}
+        ${model.reviewSummary?.count > 0 ? `<p class="product-rating-summary" aria-label="${escapeHtml(`${Number(model.reviewSummary.rating).toFixed(1)} out of 5 from ${model.reviewSummary.count} approved reviews`)}"><span aria-hidden="true">★★★★★</span> ${escapeHtml(Number(model.reviewSummary.rating).toFixed(1))} · ${escapeHtml(model.reviewSummary.count)} approved ${model.reviewSummary.count === 1 ? "review" : "reviews"}</p>` : `<a class="product-rating-summary store-rating-summary" href="/#reviews" aria-label="100+ five-star reviews from buyers on eBay, Depop, and Poshmark"><span aria-hidden="true">★★★★★</span> 100+ five-star reviews from eBay, Depop &amp; Poshmark</a>`}
         <dl class="product-facts">
           ${linkedFact("Player", model.identity.player, model.entityLinks.player)}
           ${linkedFact("Team / country", model.identity.teamCountry, model.entityLinks.team)}
