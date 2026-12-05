@@ -401,6 +401,15 @@ function structuredProduct(model) {
   return schema;
 }
 
+// Shopify CDN photos: let phones download a smaller copy (the CDN resizes via ?width=).
+function shopifyCdnSrcset(src) {
+  let url;
+  try { url = new URL(String(src)); } catch { return ""; }
+  if (url.hostname !== "cdn.shopify.com") return "";
+  const sized = width => { const copy = new URL(url); copy.searchParams.set("width", String(width)); return escapeHtml(copy.toString()); };
+  return `<source srcset="${sized(480)} 480w, ${sized(900)} 900w, ${sized(1280)} 1280w" sizes="(max-width: 700px) 100vw, 560px">`;
+}
+
 function imageMarkup(image, label, loading = "lazy", index = 0) {
   if (!image) return "";
   const responsiveMatch = String(image.src).match(/^(.*\/assets\/inventory\/)([^/?#]+)\.(?:jpe?g|png)(?:[?#].*)?$/i);
@@ -408,7 +417,7 @@ function imageMarkup(image, label, loading = "lazy", index = 0) {
   const version = revision ? `?v=${encodeURIComponent(revision)}` : "";
   const responsive = responsiveMatch
     ? `<source type="image/webp" srcset="${escapeHtml(`${responsiveMatch[1]}responsive/${responsiveMatch[2]}-480.webp${version}`)} 480w, ${escapeHtml(`${responsiveMatch[1]}responsive/${responsiveMatch[2]}-900.webp${version}`)} 900w" sizes="(max-width: 700px) 100vw, 560px">`
-    : "";
+    : shopifyCdnSrcset(image.src);
   return `
     <figure class="product-detail-photo">
       <button class="product-gallery-trigger" type="button" data-product-gallery-open data-gallery-index="${index}" aria-label="Open full-screen ${escapeHtml(label.toLowerCase())} photo">
@@ -738,6 +747,7 @@ export function renderProductPage(model) {
   <script type="application/ld+json">${jsonForHtml(schema)}</script>
   <script type="application/ld+json">${jsonForHtml(breadcrumbs)}</script>
   <script type="application/ld+json">${jsonForHtml(faqSchema(faqs))}</script>
+  <link rel="preconnect" href="https://cdn.shopify.com">
   <link rel="stylesheet" href="/styles.css?v=holiday-2">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
