@@ -1,3 +1,4 @@
+import { holidayBannerMarkup } from "../_holiday.js";
 import {
   buildJerseyDescription,
   extractSeason,
@@ -642,7 +643,7 @@ function headerMarkup(model) {
     </nav>
     ${model?.shopify?.available ? '<button class="site-cart-button" type="button" data-shopify-cart-open aria-label="Open shopping cart">Cart <span data-shopify-cart-count>0</span></button>' : ""}
   </header>
-  ${model?.shopifyCatalog ? "" : `<aside class="site-status-banner" role="status" aria-label="Temporary purchase update">
+  ${model?.shopifyCatalog ? (model?.shopify?.available ? '<section class="site-checkout-banner" aria-label="Website checkout available"><div><span aria-hidden="true">&#10003;</span><p><strong>Secure Shopify checkout is live</strong><small>Only available sizes are shown. Fast payment and shipping available.</small></p></div><button type="button" data-shopify-cart-open>View Cart <span data-shopify-cart-count>0</span></button></section>' : "") : `<aside class="site-status-banner" role="status" aria-label="Temporary purchase update">
     <strong>Temporary purchase update</strong>
     <span>Shopify checkout and eBay are unavailable right now. Please purchase through Depop only.</span>
     <a href="https://www.depop.com/jerseysfrmjb/" target="_blank" rel="noopener">Shop on Depop <span aria-hidden="true">&nearr;</span></a>
@@ -737,14 +738,15 @@ export function renderProductPage(model) {
   <script type="application/ld+json">${jsonForHtml(schema)}</script>
   <script type="application/ld+json">${jsonForHtml(breadcrumbs)}</script>
   <script type="application/ld+json">${jsonForHtml(faqSchema(faqs))}</script>
-  <link rel="stylesheet" href="/styles.css?v=holiday-1">
+  <link rel="stylesheet" href="/styles.css?v=holiday-2">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-1" defer></script>
-  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-1" defer></script>' : ""}
+  <script src="/storefront.js?v=holiday-2" defer></script>
+  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-2" defer></script>' : ""}
 </head>
 <body class="product-page-body has-mobile-product-actions">
+  ${holidayBannerMarkup()}
   ${headerMarkup(model)}
   <main class="product-page-main">
     <nav class="product-breadcrumbs" aria-label="Breadcrumb">
@@ -829,11 +831,11 @@ export function renderProductNotFound(siteOrigin = DEFAULT_SITE_ORIGIN) {
   <meta name="description" content="This jersey could not be found in the current JerseysFrmJB inventory.">
   <meta name="robots" content="noindex,follow">
   <link rel="canonical" href="${escapeHtml(`${origin}/shop-all`)}">
-  <link rel="stylesheet" href="/styles.css?v=holiday-1">
+  <link rel="stylesheet" href="/styles.css?v=holiday-2">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-1" defer></script>
+  <script src="/storefront.js?v=holiday-2" defer></script>
 </head>
 <body class="product-page-body">
   ${headerMarkup()}

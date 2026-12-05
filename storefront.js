@@ -1,4 +1,4 @@
-const STOREFRONT_STYLE_VERSION = "holiday-1";
+const STOREFRONT_STYLE_VERSION = "holiday-2";
 
 document.querySelectorAll('link[rel="stylesheet"][href*="styles.css"]').forEach(stylesheet => {
   const url = new URL(stylesheet.href, window.location.href);
@@ -638,37 +638,53 @@ function applyHomepageStat(message = "") {
   if (statCard) statCard.textContent = message.trim();
 }
 
-// Christmas 2026 order-by banner. Shows on every public page until the end of
-// Fri Dec 18 (Pacific time), then removes itself. Thursday Dec 17 is the safe
-// cutoff for far-away addresses; Friday is a last call.
-const CHRISTMAS_BANNER_END = Date.parse("2026-12-19T08:00:00Z");
+// Holiday banner on every public page, by the visitor's local date:
+//   through Dec 17  Christmas order-by (Thu Dec 17 is the safe cutoff)
+//   Dec 18          last call for Christmas
+//   Dec 19-26       Merry Christmas
+//   Dec 27-Jan 4    New Year
+// After Jan 4, 2027 it removes itself.
+function holidayBannerMessage(now = new Date()) {
+  const day = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  if (day <= 20261217) return { theme: "christmas", icon: "&#127876;", title: "Christmas delivery", chip: "Order by Thu, Dec 17", body: "to make sure your jersey arrives before Christmas.", cta: "Shop now" };
+  if (day === 20261218) return { theme: "christmas", icon: "&#127876;", title: "Last call for Christmas", chip: "Order today", body: "Farther addresses may not arrive by the 25th.", cta: "Shop now" };
+  if (day <= 20261226) return { theme: "christmas", icon: "&#127876;", title: "Merry Christmas from JB", chip: "Still shipping fast", body: "Treat yourself or grab a late gift.", cta: "Shop now" };
+  if (day <= 20270104) return { theme: "new-year", icon: "&#127878;", title: "New year, new kit", chip: "Fresh drops for 2027", body: "Start the year in a new jersey.", cta: "Shop new drops" };
+  return null;
+}
 
-function christmasBannerMessage(now = new Date()) {
-  if (now.getTime() >= CHRISTMAS_BANNER_END) return null;
-  const isLastCall = now.getFullYear() === 2026 && now.getMonth() === 11 && now.getDate() >= 18;
-  return isLastCall
-    ? { title: "Last call for Christmas", chip: "Order today", body: "Farther addresses may not arrive by the 25th." }
-    : { title: "Christmas delivery", chip: "Order by Thu, Dec 17", body: "to make sure your jersey arrives before Christmas." };
+function wireHolidayBannerClose(banner, closedKey) {
+  banner.querySelector(".holiday-banner-close")?.addEventListener("click", () => {
+    banner.remove();
+    try { sessionStorage.setItem(closedKey, "1"); } catch {}
+  });
 }
 
 function applyChristmasBanner() {
-  const message = christmasBannerMessage();
+  // Server-rendered pages (jersey + collection pages) already include it.
+  const existing = document.querySelector(".holiday-banner[data-holiday-theme]");
+  if (existing) {
+    const existingKey = `jfb_holiday_banner_closed_${existing.dataset.holidayTheme}`;
+    let closed = false;
+    try { closed = sessionStorage.getItem(existingKey) === "1"; } catch {}
+    if (closed) existing.remove();
+    else wireHolidayBannerClose(existing, existingKey);
+    return;
+  }
+  const message = holidayBannerMessage();
   if (!message || document.querySelector(".holiday-banner") || !document.body) return;
+  const closedKey = `jfb_holiday_banner_closed_${message.theme}`;
   try {
-    if (sessionStorage.getItem("jfb_holiday_banner_closed") === "1") return;
+    if (sessionStorage.getItem(closedKey) === "1") return;
   } catch {}
   const banner = document.createElement("div");
-  banner.className = "holiday-banner";
+  banner.className = `holiday-banner holiday-banner-${message.theme}`;
   banner.setAttribute("role", "region");
-  banner.setAttribute("aria-label", "Christmas delivery");
-  banner.innerHTML = `<div class="holiday-banner-inner"><span class="holiday-banner-icon" aria-hidden="true">&#127876;</span><p><strong>${escapeHtml(message.title)}</strong><span class="holiday-banner-chip">${escapeHtml(message.chip)}</span><span class="holiday-banner-body">${escapeHtml(message.body)}</span></p><a class="holiday-banner-cta" href="/shop-all?stock=available#inventory">Shop now <span aria-hidden="true">&rarr;</span></a><button class="holiday-banner-close" type="button" aria-label="Close Christmas banner">&times;</button></div>`;
-  banner.querySelector(".holiday-banner-close").addEventListener("click", () => {
-    banner.remove();
-    try { sessionStorage.setItem("jfb_holiday_banner_closed", "1"); } catch {}
-  });
+  banner.setAttribute("aria-label", message.title);
+  banner.innerHTML = `<div class="holiday-banner-inner"><span class="holiday-banner-icon" aria-hidden="true">${message.icon}</span><p><strong>${escapeHtml(message.title)}</strong><span class="holiday-banner-chip">${escapeHtml(message.chip)}</span><span class="holiday-banner-body">${escapeHtml(message.body)}</span></p><a class="holiday-banner-cta" href="/shop-all?stock=available#inventory">${escapeHtml(message.cta)} <span aria-hidden="true">&rarr;</span></a><button class="holiday-banner-close" type="button" aria-label="Close banner">&times;</button></div>`;
+  wireHolidayBannerClose(banner, closedKey);
   document.body.prepend(banner);
 }
-
 applyChristmasBanner();
 
 async function loadSiteSettings() {

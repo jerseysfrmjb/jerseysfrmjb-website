@@ -6346,3 +6346,7 @@
 .store-rating-summary{color:#5f5550;text-decoration:none;font-size:12px;margin:-6px 0 18px}
 .store-rating-summary span{font-size:14px}
 .store-rating-summary:hover{color:#9a244d;text-decoration:underline}
+.holiday-banner-new-year{background:linear-gradient(100deg,#0b1026 0%,#1e1b4b 50%,#3b2a12 100%)}
+.holiday-banner-new-year::before{opacity:.45;background-image:radial-gradient(circle,#fcd34d 0 1px,transparent 1.5px),radial-gradient(circle,#fff 0 1px,transparent 1.5px);background-size:41px 41px,27px 27px}
+.holiday-banner-new-year .holiday-banner-chip{background:rgba(252,211,77,.16);border-color:rgba(252,211,77,.45);color:#fde68a}
+.holiday-banner-new-year .holiday-banner-cta{color:#1e1b4b!important}
