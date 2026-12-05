@@ -635,6 +635,31 @@ function applyHomepageStat(message = "") {
   if (statCard) statCard.textContent = message.trim();
 }
 
+// Christmas 2026 order-by banner. Shows on every public page until the end of
+// Fri Dec 18 (Pacific time), then removes itself. Thursday Dec 17 is the safe
+// cutoff for far-away addresses; Friday is a last call.
+const CHRISTMAS_BANNER_END = Date.parse("2026-12-19T08:00:00Z");
+
+function christmasBannerMessage(now = new Date()) {
+  if (now.getTime() >= CHRISTMAS_BANNER_END) return null;
+  const isLastCall = now.getFullYear() === 2026 && now.getMonth() === 11 && now.getDate() >= 18;
+  return isLastCall
+    ? { title: "Last call for Christmas!", body: "Order today (Fri, Dec 18) and it can still make it, but farther addresses may not arrive by the 25th." }
+    : { title: "Christmas delivery:", body: "Order by Thursday, Dec 17 to make sure your jersey arrives before Christmas." };
+}
+
+function applyChristmasBanner() {
+  const message = christmasBannerMessage();
+  if (!message || document.querySelector(".holiday-banner") || !document.body) return;
+  const banner = document.createElement("div");
+  banner.className = "holiday-banner";
+  banner.setAttribute("role", "status");
+  banner.innerHTML = `<span aria-hidden="true">&#127876;</span> <strong>${escapeHtml(message.title)}</strong> ${escapeHtml(message.body)} <a href="/shop-all?stock=available#inventory">Shop now</a>`;
+  document.body.prepend(banner);
+}
+
+applyChristmasBanner();
+
 async function loadSiteSettings() {
   if (!document.querySelector(".restock-banner, .ticker-line, .brand-stats, [data-featured-grid]")) return;
   const data = await fetchHomepageInventory();
