@@ -414,7 +414,8 @@ function synchronizedMarketplacePrices(item = {}) {
 function renderPlatformAvailability(item = {}, available = true) {
   const synchronizedPrices = synchronizedMarketplacePrices(item);
   if (!available) {
-    const expectedPrices = ["Depop", "eBay"].flatMap(platform => {
+    // eBay selling is paused, so restock requests only show the Depop price.
+    const expectedPrices = ["Depop"].flatMap(platform => {
       const price = synchronizedPrices[platform];
       return price === null || price === undefined
         ? []
@@ -540,7 +541,9 @@ function applyTemporaryPurchaseMode() {
     }
   }
 
-  document.querySelectorAll('a[href*="ebay.com"], a[href*="ebay.us"]').forEach(link => link.remove());
+  // eBay selling is paused: drop store/listing links but keep the feedback
+  // profile so past eBay reviews stay visible.
+  document.querySelectorAll('a[href*="ebay.com"]:not([href*="/fdbk/"]), a[href*="ebay.us"]').forEach(link => link.remove());
   document.querySelectorAll(".footer-links h3").forEach(heading => {
     if (/marketplaces/i.test(heading.textContent)) heading.textContent = "Purchase";
   });
