@@ -235,7 +235,7 @@ async function createSale(request, env) {
       notes,
       created_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))
+    VALUES ((SELECT id FROM inventory WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))
   `).bind(
     productId || null,
     productName,

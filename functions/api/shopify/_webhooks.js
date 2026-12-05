@@ -1,4 +1,6 @@
 import { sha256, shopifyNumericId } from "./_shared.js";
+import { catalogFromShopify, fetchShopifyCatalog } from "./_catalog.js";
+import { normalizeSize } from "./_products.js";
 
 function money(value) {
   const number = Number(value);
@@ -185,10 +187,73 @@ async function processLine(env, order, line) {
   }
 }
 
-async function recordPurchaseEvent(env, payload) {
+// Shopify catalog mode: jerseys and stock live in Shopify (Shopify lowers its
+// own stock at checkout), so a paid order only needs to be logged as a Website
+// sale. Jerseys added in Shopify have no D1 mapping, so they are matched by
+// variant against the Shopify catalog instead of being flagged for review.
+async function catalogMatches(env, payload, options) {
+  let items = options.catalogItems;
+  if (!items) {
+    try { items = await fetchShopifyCatalog(env); } catch { items = []; }
+  }
+  const byVariant = new Map();
+  for (const item of items || []) {
+    for (const [size, variantId] of Object.entries(item.variant_ids || {})) {
+      byVariant.set(shopifyNumericId(variantId), { handle: String(item.id || ""), name: String(item.name || ""), size });
+    }
+  }
+  return line => byVariant.get(shopifyNumericId(line.variant_id)) || null;
+}
+
+async function processCatalogOrder(env, payload, options) {
+  const id = orderId(payload);
+  const order = await env.DB.prepare("SELECT paid_at FROM shopify_orders WHERE shopify_order_id = ?").bind(id).first();
+  const match = await catalogMatches(env, payload, options);
+  const handles = [];
+  let recorded = 0;
+  for (const line of payload.line_items || []) {
+    const found = match(line);
+    if (found?.handle) handles.push(found.handle);
+    const size = found?.size || normalizeSize(line.variant_title) || String(line.variant_title || "").trim() || "One size";
+    const name = found?.name || String(line.title || "").trim() || "Shopify order item";
+    const lineId = String(line.id);
+    const note = `Shopify order ${id} · line ${lineId}`;
+    // product_id must point at a D1 inventory row (foreign key), so it is
+    // only filled in when the Shopify handle also exists there.
+    const results = await env.DB.batch([
+      env.DB.prepare(`
+        INSERT INTO shopify_order_lines (
+          shopify_order_id, shopify_line_item_id, shopify_variant_id,
+          product_id, size, quantity, unit_price, processing_status, error
+        ) VALUES (?, ?, ?, (SELECT id FROM inventory WHERE id = ?), ?, ?, ?, 'pending', '')
+        ON CONFLICT(shopify_order_id, shopify_line_item_id) DO NOTHING
+      `).bind(id, lineId, String(line.variant_id || ""), found?.handle || "", size,
+        Math.max(0, Math.floor(Number(line.quantity || 0))), money(line.price)),
+      env.DB.prepare(`
+        INSERT INTO sales (product_id, product_name, player, team_country, size, quantity, sale_price, platform, notes, created_at)
+        SELECT order_lines.product_id, ?, '', '', order_lines.size, order_lines.quantity,
+          order_lines.unit_price, 'Website', ?, COALESCE(?, CURRENT_TIMESTAMP)
+        FROM shopify_order_lines AS order_lines
+        WHERE order_lines.shopify_order_id = ? AND order_lines.shopify_line_item_id = ?
+          AND order_lines.processing_status <> 'processed'
+      `).bind(name, note, order?.paid_at || null, id, lineId),
+      env.DB.prepare(`
+        UPDATE shopify_order_lines
+        SET processing_status = 'processed', error = '',
+          sale_id = (SELECT id FROM sales WHERE notes = ? ORDER BY id DESC LIMIT 1),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE shopify_order_id = ? AND shopify_line_item_id = ? AND processing_status <> 'processed'
+      `).bind(note, id, lineId)
+    ]);
+    recorded += Number(results?.[1]?.meta?.changes || 0);
+  }
+  return { handles: [...new Set(handles)].sort(), recorded };
+}
+
+async function recordPurchaseEvent(env, payload, catalogHandles = null) {
   const id = orderId(payload);
   const value = money(payload.subtotal_price);
-  const products = await env.DB.prepare(`
+  const products = catalogHandles ? { results: catalogHandles.map(product_id => ({ product_id })) } : await env.DB.prepare(`
     SELECT DISTINCT product_id FROM shopify_order_lines
     WHERE shopify_order_id = ? AND processing_status = 'processed' AND product_id IS NOT NULL AND product_id <> ''
     ORDER BY product_id
@@ -212,12 +277,17 @@ async function recordPurchaseEvent(env, payload) {
   ).run();
 }
 
-export async function processSanitizedWebhook(env, topic, payload) {
+export async function processSanitizedWebhook(env, topic, payload, options = {}) {
   await upsertOrder(env, payload, topic);
   await recordRefunds(env, payload);
   const paid = topic === "orders/paid"
     || (topic === "orders/create" && String(payload.financial_status || "").toLowerCase() === "paid");
   if (!paid) return { processed: true, inventory_changed: false };
+  if (catalogFromShopify(env)) {
+    const { handles, recorded } = await processCatalogOrder(env, payload, options);
+    await recordPurchaseEvent(env, payload, handles);
+    return { processed: true, inventory_changed: false, sales_recorded: recorded };
+  }
   await prepareOrderLines(env, payload);
   const id = orderId(payload);
   const order = await env.DB.prepare("SELECT * FROM shopify_orders WHERE shopify_order_id = ?").bind(id).first();
