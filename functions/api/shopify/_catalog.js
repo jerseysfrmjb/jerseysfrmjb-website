@@ -16,6 +16,7 @@ const CATALOG_QUERY = `
       pageInfo { hasNextPage endCursor }
       nodes {
         id handle title description descriptionHtml productType tags createdAt updatedAt availableForSale
+        depopUrl: metafield(namespace: "custom", key: "depop_url") { value }
         images(first: 10) { nodes { url altText } }
         variants(first: 50) {
           nodes {
@@ -83,6 +84,18 @@ function categoryFor(product, tags) {
   return CATEGORIES.includes(type) ? type : "club";
 }
 
+// Optional per-jersey Depop listing, stored in Shopify as the product
+// metafield custom.depop_url (needs Storefront access turned on). Only real
+// https depop.com links are accepted.
+export function depopLink(value = "") {
+  try {
+    const url = new URL(String(value || "").trim());
+    return url.protocol === "https:" && /(^|\.)depop\.com$/i.test(url.hostname) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
 export function mapShopifyProduct(product, index = 0, now = Date.now()) {
   const tags = tagSet(product);
   const variants = (product.variants?.nodes || [])
@@ -127,7 +140,7 @@ export function mapShopifyProduct(product, index = 0, now = Date.now()) {
       src: image.url,
       alt: image.altText || product.title
     })),
-    links: {},
+    links: depopLink(product.depopUrl?.value) ? { depop: depopLink(product.depopUrl.value) } : {},
     platform_prices: {},
     new_arrival: isNew,
     date_added: String(product.createdAt || "").slice(0, 10),
@@ -172,7 +185,7 @@ export function itemToRow(item) {
     base_price: item.price,
     quantity: Object.values(item.stock || {}).reduce((sum, value) => sum + value, 0),
     photos: JSON.stringify(item.photos || []),
-    links: "{}",
+    links: JSON.stringify(item.links || {}),
     updated_at: item.updated_at,
     depop_price: null,
     ebay_price: null,

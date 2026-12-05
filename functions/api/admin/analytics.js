@@ -4,6 +4,7 @@ import { ensureShopifySchema } from "../shopify/_schema.js";
 import { inferCompetition, inferProductIdentity } from "../catalog/_products.js";
 import { adminConfigError, isAuthorized, json, unauthorized } from "./_auth.js";
 import { buildConversionFunnel } from "./_conversionFunnel.js";
+import { adminCatalogRows } from "./_catalogRows.js";
 
 const RANGE_DAYS = { today: 0, "7d": 7, "30d": 30, all: null };
 const SUMMARY_SQL = `
@@ -252,6 +253,21 @@ export async function onRequestGet({ request, env }) {
     const chartCutoff = range === "all"
       ? sqlTimestamp(new Date(now.getTime() - 90 * 86400000))
       : selectedCutoff;
+    // Shopify catalog mode: jerseys live in Shopify, so product names and stock
+    // come from the catalog (as an inline JSON table aliased "inventory") instead
+    // of the old D1 inventory table. Falls back to D1 if Shopify can't be reached.
+    const catalogRows = await adminCatalogRows(env).catch(() => null);
+    const catalogJson = catalogRows ? JSON.stringify(catalogRows.map(row => ({
+      id: String(row.id),
+      name: row.name,
+      category: row.category,
+      quantity: Number(row.quantity || 0)
+    }))) : null;
+    const productTable = catalogJson
+      ? "(SELECT CAST(json_extract(value, '$.id') AS TEXT) AS id, json_extract(value, '$.name') AS name, json_extract(value, '$.category') AS category, CAST(json_extract(value, '$.quantity') AS INTEGER) AS quantity FROM json_each(?)) AS inventory"
+      : "inventory";
+    const catalogFirst = values => (catalogJson ? [catalogJson, ...values] : values);
+    const catalogLast = values => (catalogJson ? [...values, catalogJson] : values);
     const previousWeekStart = sqlTimestamp(new Date(now.getTime() - 14 * 86400000));
     const currentWeekStart = cutoffs["7d"];
 
@@ -292,7 +308,7 @@ export async function onRequestGet({ request, env }) {
           COALESCE(events.depop_clicks, 0) AS depop_clicks,
           COALESCE(events.views_30d, 0) AS views_30d,
           events.last_viewed_at
-        FROM inventory
+        FROM ${productTable}
         LEFT JOIN (
           SELECT
             product_id,
@@ -307,7 +323,7 @@ export async function onRequestGet({ request, env }) {
           GROUP BY product_id
         ) AS events ON events.product_id = inventory.id
         ORDER BY views DESC, clicks DESC, inventory.name
-      `).bind(selectedCutoff, selectedCutoff, selectedCutoff, selectedCutoff, cutoffs["30d"]),
+      `).bind(...catalogFirst([selectedCutoff, selectedCutoff, selectedCutoff, selectedCutoff, cutoffs["30d"]])),
       env.DB.prepare(`
         SELECT
           traffic_source,
@@ -391,9 +407,9 @@ export async function onRequestGet({ request, env }) {
           ORDER BY occurred_at DESC
           LIMIT 50
         ) AS clicks
-        LEFT JOIN inventory
+        LEFT JOIN ${productTable}
           ON CAST(inventory.id AS TEXT) = clicks.product_id
-        ORDER BY clicks.occurred_at DESC`).bind(selectedCutoff),
+        ORDER BY clicks.occurred_at DESC`).bind(...catalogLast([selectedCutoff])),
       env.DB.prepare(`
         SELECT
           utm_campaign,
@@ -403,11 +419,11 @@ export async function onRequestGet({ request, env }) {
           SUM(CASE WHEN event_type = 'marketplace_click' THEN 1 ELSE 0 END) AS marketplace_clicks,
           inventory.name AS product_name
         FROM analytics_events
-        LEFT JOIN inventory ON CAST(inventory.id AS TEXT) = analytics_events.utm_content
+        LEFT JOIN ${productTable} ON CAST(inventory.id AS TEXT) = analytics_events.utm_content
         WHERE occurred_at >= ? AND utm_source = 'facebook' AND utm_campaign <> ''
         GROUP BY utm_campaign, utm_content, inventory.name
         ORDER BY visitors DESC, page_views DESC, marketplace_clicks DESC
-        LIMIT 100`).bind(selectedCutoff),
+        LIMIT 100`).bind(...catalogFirst([selectedCutoff])),
       env.DB.prepare(`
         SELECT event_type, COUNT(*) AS events
         FROM shopify_commerce_events
@@ -444,8 +460,8 @@ export async function onRequestGet({ request, env }) {
             WHERE order_lines.product_id = CAST(inventory.id AS TEXT)
               AND order_lines.processing_status = 'processed'
               AND datetime(COALESCE(orders.paid_at, orders.created_at)) >= datetime(?)) AS purchases
-        FROM inventory
-        ORDER BY views DESC, purchases DESC, inventory.name`).bind(selectedCutoff, selectedCutoff, selectedCutoff, selectedCutoff),
+        FROM ${productTable}
+        ORDER BY views DESC, purchases DESC, inventory.name`).bind(...catalogLast([selectedCutoff, selectedCutoff, selectedCutoff, selectedCutoff])),
       env.DB.prepare(`
         SELECT source,
           SUM(views) AS views,

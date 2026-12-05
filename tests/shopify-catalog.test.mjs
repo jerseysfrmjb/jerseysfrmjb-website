@@ -47,6 +47,54 @@ function mockShopify(handlers = {}) {
   return calls;
 }
 
+test("admin analytics names Shopify-only jerseys from the catalog", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { createHash } = await import("node:crypto");
+  const { onRequestGet: analyticsGet } = await import("../functions/api/admin/analytics.js");
+  const sqlite = new DatabaseSync(":memory:");
+  const wrap = (sql, values = []) => ({
+    sql,
+    values,
+    bind: (...next) => wrap(sql, next),
+    run: async () => { sqlite.prepare(sql).run(...values); return { success: true, meta: {} }; },
+    first: async () => sqlite.prepare(sql).get(...values) || null,
+    all: async () => ({ results: sqlite.prepare(sql).all(...values) })
+  });
+  const DB = {
+    prepare: sql => wrap(sql),
+    exec: async sql => sqlite.exec(sql),
+    batch: async statements => statements.map(item => ({ results: sqlite.prepare(item.sql).all(...(item.values || [])) }))
+  };
+  const env = { ...ENV, DB, ADMIN_PASSWORD: "test", ADMIN_SESSION_SECRET: "secret" };
+  const request = () => new Request("https://jerseysfrmjb.com/api/admin/analytics?range=30d", {
+    headers: { Cookie: `jb_admin=${createHash("sha256").update("test:secret").digest("hex")}` }
+  });
+  // Prime schemas, then record two views of a Shopify-only jersey.
+  resetCatalogCache();
+  mockShopify({ JerseysFrmJBCatalog: () => ({ products: { pageInfo: { hasNextPage: false }, nodes: [PRODUCT] } }) });
+  assert.equal((await analyticsGet({ request: request(), env })).status, 200);
+  for (let index = 0; index < 2; index += 1) {
+    sqlite.prepare("INSERT INTO analytics_events (event_type, product_id, visitor_id, session_id, occurred_at) VALUES ('product_view', ?, 'v1', 's1', datetime('now'))")
+      .run(PRODUCT.handle);
+  }
+  const data = await (await analyticsGet({ request: request(), env })).json();
+  const saka = data.products.find(item => item.id === PRODUCT.handle);
+  assert.ok(saka, "the Shopify jersey appears in analytics products");
+  assert.equal(saka.name, PRODUCT.title);
+  assert.equal(saka.views, 2);
+  assert.equal(saka.quantity, 2);
+  assert.equal(data.product_lists.most_viewed[0].name, PRODUCT.title);
+  assert.equal(data.funnel.products.find(item => String(item.id) === PRODUCT.handle)?.views, 2);
+});
+
+test("a Shopify depop_url metafield becomes the jersey's Depop link", () => {
+  const withLink = mapShopifyProduct({ ...PRODUCT, depopUrl: { value: "https://www.depop.com/products/jerseysfrmjb-saka-arsenal/" } });
+  assert.deepEqual(withLink.links, { depop: "https://www.depop.com/products/jerseysfrmjb-saka-arsenal/" });
+  assert.deepEqual(mapShopifyProduct({ ...PRODUCT, depopUrl: { value: "https://evil.example/depop.com" } }).links, {});
+  assert.deepEqual(mapShopifyProduct({ ...PRODUCT, depopUrl: { value: "http://www.depop.com/x" } }).links, {});
+  assert.deepEqual(mapShopifyProduct(PRODUCT).links, {});
+});
+
 test("maps a Shopify product into the storefront item shape", () => {
   const item = mapShopifyProduct(PRODUCT, 0, Date.parse("2026-06-01"));
   assert.equal(item.id, "club-arsenal-saka-home");

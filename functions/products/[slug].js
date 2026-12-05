@@ -10,7 +10,7 @@ import {
 } from "../_seo.js";
 import { ensureShopifySchema } from "../api/shopify/_schema.js";
 import { shopifyConfiguration } from "../api/shopify/_shared.js";
-import { catalogFromShopify, shopifyRowById } from "../api/shopify/_catalog.js";
+import { catalogFromShopify, depopLink, shopifyRowById } from "../api/shopify/_catalog.js";
 
 const DEFAULT_SITE_ORIGIN = "https://jerseysfrmjb.com";
 const PRODUCT_PAGE_CACHE = "public, max-age=60, s-maxage=120, stale-while-revalidate=30";
@@ -91,6 +91,26 @@ async function loadProduct(env, id, includeShopify = false) {
   `).bind(id).first();
 }
 
+// Shopify catalog mode: if the Shopify product has no Depop link of its own,
+// reuse one saved earlier for the same jersey (same id or same name) in D1.
+async function withSavedDepopLink(env, row) {
+  if (!row || !env?.DB) return row;
+  try {
+    const links = JSON.parse(row.links || "{}");
+    if (links.depop) return row;
+    const saved = await env.DB.prepare(`
+      SELECT links FROM inventory
+      WHERE id = ? OR lower(trim(name)) = lower(trim(?))
+      ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END
+      LIMIT 1
+    `).bind(row.id, row.name || "", row.id).first();
+    const depop = depopLink(JSON.parse(saved?.links || "{}")?.depop);
+    return depop ? { ...row, links: JSON.stringify({ ...links, depop }) } : row;
+  } catch {
+    return row;
+  }
+}
+
 async function loadReviewSummary(env, row) {
   try {
     const links = JSON.parse(row.links || "{}");
@@ -133,7 +153,7 @@ export async function onRequestGet(context) {
     const catalogMode = catalogFromShopify(context.env);
     if (shopify.checkout && !catalogMode) await ensureShopifySchema(context.env);
     const row = catalogMode
-      ? await shopifyRowById(context.env, id)
+      ? await withSavedDepopLink(context.env, await shopifyRowById(context.env, id))
       : await loadProduct(context.env, id, shopify.checkout);
     if (!row) return htmlResponse(renderProductNotFound(origin), 404, "no-store");
 
