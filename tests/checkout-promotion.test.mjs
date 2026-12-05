@@ -31,18 +31,22 @@ const [
 ]);
 
 assert.match(homepage, /href="\/shop-all\?stock=available#inventory">Shop Available Jerseys/);
-assert.match(homepage, /Temporary purchase update/);
-assert.match(homepage, /Shopify checkout and eBay are unavailable/);
-assert.match(homepage, /Depop Purchase Only For Now/);
-assert.doesNotMatch(homepage, /Secure Website Checkout|Secure Shopify Checkout/);
+// Shopify checkout is live: static HTML (what search engines read first) uses
+// checkout wording. storefront.js still switches pages to "Depop only" at
+// runtime if checkout is ever turned off, and shopify-cart.js switches back.
+assert.doesNotMatch(homepage, /Temporary purchase update/);
+assert.doesNotMatch(homepage, /Depop only|eBay are unavailable/i);
+assert.match(homepage, /class="where-to-buy website-checkout-promo"/);
+assert.match(homepage, /Shop on Depop/, "Depop stays available as a second option");
 
 for (const page of [shopAll, club, retro, world]) {
   assert.match(page, /class="inventory-page" id="inventory"/);
-  assert.match(page, /class="where-to-buy marketplace-only-promo"/);
-  assert.match(page, /Shop on Depop/);
-  assert.match(page, /Shopify checkout and eBay are unavailable/i);
-  assert.match(page, /Shop on Depop/);
+  assert.match(page, /class="where-to-buy website-checkout-promo"/);
+  assert.match(page, /check out securely on Shopify/);
+  assert.doesNotMatch(page, /Depop only|eBay are unavailable|site-status-banner/i);
 }
+assert.match(storefront, /section\.innerHTML = '<span class="section-kicker">Depop Only For Now<\/span>/, "fallback for when checkout is off");
+assert.match(storefront, /hasAttribute\("data-checkout-live"\)/);
 
 assert.match(storefront, /new URLSearchParams\(window\.location\.search\)\.get\("stock"\)/);
 assert.match(storefront, /item\.featured && isAvailable\(item\)/);

@@ -324,7 +324,7 @@ function collectionIntroduction(products, kind, name) {
   return variants[variant];
 }
 
-function collectionFaqs(kind, name) {
+function collectionFaqs(kind, name, checkoutLive = false) {
   const subject = kind === "players" ? `${name} jerseys` : `${name} jerseys`;
   return [
     {
@@ -333,7 +333,9 @@ function collectionFaqs(kind, name) {
     },
     {
       question: "Where is payment completed?",
-      answer: "Shopify checkout and eBay are temporarily unavailable. Available jerseys can be purchased through the linked Depop listing."
+      answer: checkoutLive
+        ? "Open a jersey page, add your size to the cart, and check out securely on Shopify."
+        : "Shopify checkout and eBay are temporarily unavailable. Available jerseys can be purchased through the linked Depop listing."
     }
   ];
 }
@@ -459,7 +461,13 @@ function faqSchema(faqs) {
   };
 }
 
-function headerMarkup() {
+function headerMarkup(checkoutLive = false) {
+  const banner = checkoutLive ? "" : `
+    <aside class="site-status-banner" role="status" aria-label="Temporary purchase update">
+      <strong>Temporary purchase update</strong>
+      <span>Shopify checkout and eBay are unavailable right now. Please purchase through Depop only.</span>
+      <a href="https://www.depop.com/jerseysfrmjb/" target="_blank" rel="noopener">Shop on Depop <span aria-hidden="true">&nearr;</span></a>
+    </aside>`;
   return `
     <header class="site-header">
       <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">&#9776;</button>
@@ -470,12 +478,7 @@ function headerMarkup() {
         <a href="/club-jerseys">Club Jerseys</a><a href="/size-guide">Size Guide</a>
         <a href="/kids-kits">Kids Kits</a>
       </nav>
-    </header>
-    <aside class="site-status-banner" role="status" aria-label="Temporary purchase update">
-      <strong>Temporary purchase update</strong>
-      <span>Shopify checkout and eBay are unavailable right now. Please purchase through Depop only.</span>
-      <a href="https://www.depop.com/jerseysfrmjb/" target="_blank" rel="noopener">Shop on Depop <span aria-hidden="true">&nearr;</span></a>
-    </aside>
+    </header>${banner}
     <aside class="drawer" aria-hidden="true">
       <button class="drawer-close" type="button" aria-label="Close menu">&times;</button>
       <a href="/">Home</a><a href="/shop-all">Shop All</a>
@@ -504,7 +507,8 @@ export function renderSeoCollectionPage(products, kind, options = {}) {
   const slug = slugifySeo(name);
   const canonicalUrl = `${siteOrigin}/${kind}/${slug}`;
   const description = collectionIntroduction(products, kind, name);
-  const faqs = collectionFaqs(kind, name);
+  const checkoutLive = options.checkoutLive === true;
+  const faqs = collectionFaqs(kind, name, checkoutLive);
   const schema = collectionSchema(products, kind, name, canonicalUrl, description);
   const heroImage = products[0]?.images?.front?.src || `${siteOrigin}/assets/jerseysfrmjb-logo.jpg`;
   return `<!doctype html>
@@ -526,8 +530,8 @@ export function renderSeoCollectionPage(products, kind, options = {}) {
   <link rel="stylesheet" href="/styles.css?v=checkout-promo-1"><link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script><script src="/analytics.js?v=conversion-funnel-1" defer></script><script src="/storefront.js?v=checkout-promo-1" defer></script>
 </head>
-<body class="seo-collection-body">
-  ${headerMarkup()}
+<body class="seo-collection-body"${checkoutLive ? " data-checkout-live" : ""}>
+  ${headerMarkup(checkoutLive)}
   <main class="seo-collection-main">
     <nav class="product-breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>${escapeHtml(kindLabel(kind))}</span><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(name)}</span></nav>
     <header class="seo-collection-hero"><span>${escapeHtml(kindLabel(kind))} collection</span><h1>${escapeHtml(name)} Jerseys</h1><p>${escapeHtml(description)}</p></header>

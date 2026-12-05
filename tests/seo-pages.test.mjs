@@ -162,6 +162,13 @@ assert.doesNotMatch(barcelonaHtml, /secure (?:Shopify|website) checkout/i);
 assert.match(barcelonaHtml, /styles\.css\?v=checkout-promo-1/);
 assert.match(barcelonaHtml, /storefront\.js\?v=checkout-promo-1/);
 assert.doesNotMatch(barcelonaHtml, /Are these Barcelona jerseys new|list the condition/);
+const liveBarcelonaHtml = renderSeoCollectionPage(barcelonaProducts, "teams", {
+  siteOrigin: "https://jerseysfrmjb.com",
+  checkoutLive: true
+});
+assert.doesNotMatch(liveBarcelonaHtml, /site-status-banner|eBay are temporarily unavailable|Depop only/i, "checkout-live pages drop the old Depop-only notices");
+assert.match(liveBarcelonaHtml, /<body class="seo-collection-body" data-checkout-live>/);
+assert.match(liveBarcelonaHtml, /check out securely on Shopify/);
 const barcelonaSchemas = jsonLd(barcelonaHtml);
 assert.equal(barcelonaSchemas[0]["@graph"][0]["@type"], "CollectionPage");
 assert.equal(barcelonaSchemas[0]["@graph"][1]["@type"], "BreadcrumbList");

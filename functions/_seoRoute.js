@@ -38,7 +38,7 @@ export async function seoCollectionResponse(context, kind) {
     const products = buildSeoProducts(rows, { siteOrigin: origin });
     const matches = entityProducts(products, kind, slug);
     if (!matches.length) return htmlResponse(renderSeoNotFound(origin), 404, "no-store");
-    return htmlResponse(renderSeoCollectionPage(matches, kind, { siteOrigin: origin }));
+    return htmlResponse(renderSeoCollectionPage(matches, kind, { siteOrigin: origin, checkoutLive: catalogFromShopify(context.env) }));
   } catch {
     return htmlResponse(renderSeoNotFound(origin), 500, "no-store");
   }

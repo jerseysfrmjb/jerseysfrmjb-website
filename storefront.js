@@ -504,6 +504,8 @@ function renderWebsiteCheckout(item = {}, available = true) {
 }
 
 function applyTemporaryPurchaseMode() {
+  // Server-rendered pages mark themselves when Shopify checkout is live.
+  if (document.body?.hasAttribute("data-checkout-live")) return;
   if (!document.querySelector(".site-status-banner")) {
     const header = document.querySelector(".site-header");
     if (header) {
@@ -524,7 +526,10 @@ function applyTemporaryPurchaseMode() {
   });
 
   document.querySelectorAll(".page-intro").forEach(intro => {
-    if (/shopify/i.test(intro.textContent)) {
+    if (/add it to your cart/i.test(intro.textContent)) {
+      // shopify-cart.js reverses this exact swap when checkout is live.
+      intro.textContent = intro.textContent.replace(/add it to your cart/i, "purchase through Depop only for now");
+    } else if (/shopify/i.test(intro.textContent)) {
       intro.textContent = "Browse available jerseys, then purchase through Depop only for now.";
     }
   });
