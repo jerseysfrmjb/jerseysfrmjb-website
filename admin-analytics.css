@@ -1,0 +1,36 @@
+/* Analytics dashboard cleanup (Dec 2026): section tabs, roomier cards, and
+   empty sections collapsed into one line. Loaded after styles.css. */
+.analytics-dashboard{gap:0}
+.analytics-subtabs{display:flex;gap:6px;overflow-x:auto;padding:4px;margin-bottom:18px;border:1px solid var(--analytics-border);border-radius:999px;background:var(--analytics-card);scrollbar-width:none}
+.analytics-subtabs::-webkit-scrollbar{display:none}
+.analytics-subtabs button{flex:0 0 auto;border:0;border-radius:999px;background:transparent;color:var(--analytics-muted);padding:10px 16px;font:800 13px/1 Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.analytics-subtabs button:hover{color:var(--analytics-text);background:var(--analytics-bg)}
+.analytics-subtabs button[aria-selected="true"]{background:var(--analytics-accent);color:#fff}
+.analytics-subtabs button:focus-visible{outline:2px solid var(--analytics-accent);outline-offset:2px}
+.analytics-view{display:grid;gap:18px}
+.analytics-view[hidden]{display:none}
+.analytics-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.analytics-card{padding:22px}
+.analytics-card header{margin-bottom:18px}
+.analytics-window-grid strong,.analytics-kpi-grid strong{font-size:30px}
+.analytics-window-grid article,.analytics-kpi-grid article{padding:18px}
+.analytics-window-grid span,.analytics-kpi-grid span,.analytics-card header>span,.analytics-card header div>span{font-size:10px}
+.analytics-window-grid small,.analytics-kpi-grid small{font-size:11px}
+.analytics-table{font-size:12px}
+.analytics-table th{font-size:9px}
+.analytics-bar-row{font-size:12px}
+.analytics-ranked-list li,.analytics-simple-list li{font-size:13px}
+.analytics-empty-group{margin:0;padding:12px 16px;border:1px dashed var(--analytics-border);border-radius:12px;color:var(--analytics-muted);font-size:12px;line-height:1.6}
+.analytics-empty-group strong{color:var(--analytics-text)}
+.analytics-privacy-note{margin:0;color:var(--analytics-muted);font-size:11px}
+.analytics-recommendations ul{gap:10px}
+.analytics-daily-matrix{max-height:420px;overflow:auto}
+@media(max-width:900px){.analytics-pair{grid-template-columns:1fr}}
+@media(max-width:560px){
+  .analytics-subtabs{border-radius:12px;margin-bottom:14px}
+  .analytics-subtabs button{padding:9px 12px;font-size:12px}
+  .analytics-view{gap:14px}
+  .analytics-card{padding:15px}
+  .analytics-window-grid strong,.analytics-kpi-grid strong{font-size:24px}
+  .analytics-window-grid article,.analytics-kpi-grid article{padding:14px}
+}

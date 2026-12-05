@@ -199,6 +199,7 @@ let salesLoaded = false;
 let analyticsLoaded = false;
 let analyticsLoading = false;
 let analyticsData = null;
+let analyticsView = "overview";
 let plannerLoaded = false;
 let plannerLoading = false;
 let plannerData = null;
@@ -635,26 +636,6 @@ function analyticsFunnelTable(items = [], emptyMessage = "No funnel activity in 
     </div>`;
 }
 
-function analyticsFunnelBreakdowns(data = {}) {
-  const funnel = data.funnel || {};
-  const lists = funnel.lists || {};
-  return `
-    <section class="analytics-card"><header><span>Product funnel</span><h3>Conversion by product</h3></header>${analyticsFunnelTable(funnel.products)}</section>
-    <section class="analytics-detail-grid analytics-funnel-breakdowns">
-      <article class="analytics-card"><header><span>Player</span><h3>Conversion by player</h3></header>${analyticsFunnelTable(funnel.players)}</article>
-      <article class="analytics-card"><header><span>Team / country</span><h3>Conversion by team or country</h3></header>${analyticsFunnelTable(funnel.teams)}</article>
-      <article class="analytics-card analytics-card-wide"><header><span>Traffic source</span><h3>Google, Bing, TikTok, social, direct, and other</h3></header>${analyticsFunnelTable(funnel.sources)}</article>
-    </section>
-    <section class="analytics-intelligence analytics-funnel-opportunities">
-      <article class="analytics-card"><header><span>Opportunity</span><h3>Most viewed with low Add-to-Cart</h3></header>${analyticsFunnelTable(lists.most_viewed_low_add)}</article>
-      <article class="analytics-card"><header><span>Checkout drop-off</span><h3>High Add-to-Cart, low checkout</h3></header>${analyticsFunnelTable(lists.high_add_low_checkout)}</article>
-      <article class="analytics-card"><header><span>Purchase drop-off</span><h3>High checkout-start, low purchase</h3></header>${analyticsFunnelTable(lists.high_checkout_low_purchase)}</article>
-      <article class="analytics-card"><header><span>Best products</span><h3>Highest-converting products</h3></header>${analyticsFunnelTable(lists.highest_converting)}</article>
-      <article class="analytics-card"><header><span>Best acquisition</span><h3>Highest-converting traffic sources</h3></header>${analyticsFunnelTable(lists.highest_converting_sources)}</article>
-      <article class="analytics-card"><header><span>Unconverted interest</span><h3>Products with views and zero purchases</h3></header>${analyticsFunnelTable(lists.views_zero_purchases)}</article>
-    </section>`;
-}
-
 function renderAnalytics() {
   if (!analyticsDashboard || !analyticsData) return;
   const data = analyticsData;
@@ -678,93 +659,150 @@ function renderAnalytics() {
   })).sort((a, b) => b.visitors - a.visitors);
   const ebayClicks = Number(market.totals?.eBay || 0);
   const depopClicks = Number(market.totals?.Depop || 0);
+  const funnel = data.funnel || {};
+  const funnelLists = funnel.lists || {};
+  const lists = data.product_lists || {};
+  const card = (kicker, title, items, body) => ({ kicker, title, has: Array.isArray(items) ? items.length > 0 : Boolean(items), body });
+  const kpis = items => items.map(([label, value, note]) => `<article><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></article>`).join("");
+  const hasDaily = key => (data.daily || []).some(row => Number(row[key] || 0) > 0);
+  const tabs = [
+    ["overview", "Overview"],
+    ["funnel", "Checkout funnel"],
+    ["products", "Products"],
+    ["searches", "Searches"],
+    ["audience", "Audience"],
+    ["marketplace", "Marketplace"]
+  ];
+  if (!tabs.some(([key]) => key === analyticsView)) analyticsView = "overview";
+
+  const views = {
+    overview: `
+      <section class="analytics-window-grid" aria-label="Visitor totals by period">
+        ${[
+          ["Today", windows.today?.visitors],
+          ["7 days", windows["7d"]?.visitors],
+          ["30 days", windows["30d"]?.visitors],
+          ["All time", windows.all?.visitors]
+        ].map(([label, value]) => `<article><span>${escapeHtml(label)}</span><strong>${analyticsNumber(value)}</strong><small>visitors</small></article>`).join("")}
+      </section>
+      <section class="analytics-kpi-grid" aria-label="Traffic overview">
+        ${kpis([
+          ["Unique visitors", analyticsNumber(current.unique_visitors), "In this period"],
+          ["Page views", analyticsNumber(current.page_views), "Pages loaded"],
+          ["Jersey views", analyticsNumber(current.product_views), "Product pages opened"],
+          ["Avg. visit", analyticsDuration(current.average_session_duration), "Time on site"]
+        ])}
+      </section>
+      <article class="analytics-card"><header><span>Traffic</span><h3>Daily visitors and page views</h3></header>${analyticsLineChart(data.daily, [{ key: "visitors", label: "Visitors" }, { key: "page_views", label: "Page views" }])}</article>
+      <section class="analytics-pair">
+        <article class="analytics-card"><header><span>Where visitors come from</span><h3>Traffic sources</h3></header>${analyticsSourceChart(data.sources)}</article>
+        <article class="analytics-card"><header><span>Products</span><h3>Top 10 viewed jerseys</h3></header>${analyticsBarChart(lists.most_viewed)}</article>
+      </section>
+      ${(data.recommendations || []).length ? `
+      <section class="analytics-card analytics-recommendations">
+        <header><span>Automatic insights</span><h3>Recommendations</h3></header>
+        <ul>${data.recommendations.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+      </section>` : ""}`,
+
+    funnel: `
+      ${analyticsShopifyFunnel(data)}
+      ${analyticsCardStack([
+        card("Product funnel", "Conversion by product", funnel.products, analyticsFunnelTable(funnel.products)),
+        card("Player", "Conversion by player", funnel.players, analyticsFunnelTable(funnel.players)),
+        card("Team / country", "Conversion by team or country", funnel.teams, analyticsFunnelTable(funnel.teams)),
+        card("Traffic source", "Conversion by traffic source", funnel.sources, analyticsFunnelTable(funnel.sources)),
+        card("Opportunity", "Most viewed with low Add-to-Cart", funnelLists.most_viewed_low_add, analyticsFunnelTable(funnelLists.most_viewed_low_add)),
+        card("Checkout drop-off", "High Add-to-Cart, low checkout", funnelLists.high_add_low_checkout, analyticsFunnelTable(funnelLists.high_add_low_checkout)),
+        card("Purchase drop-off", "High checkout-start, low purchase", funnelLists.high_checkout_low_purchase, analyticsFunnelTable(funnelLists.high_checkout_low_purchase)),
+        card("Best products", "Highest-converting products", funnelLists.highest_converting, analyticsFunnelTable(funnelLists.highest_converting)),
+        card("Best acquisition", "Highest-converting traffic sources", funnelLists.highest_converting_sources, analyticsFunnelTable(funnelLists.highest_converting_sources)),
+        card("Unconverted interest", "Products with views and zero purchases", funnelLists.views_zero_purchases, analyticsFunnelTable(funnelLists.views_zero_purchases))
+      ])}`,
+
+    products: analyticsCardStack([
+      card("Recently viewed", "Latest product interest", lists.recently_viewed, analyticsProductTable(lists.recently_viewed)),
+      card("Opportunity", "Highest views with no clicks", lists.high_views_no_clicks, analyticsProductTable(lists.high_views_no_clicks)),
+      card("Restock signals", "High clicks and low inventory", lists.high_clicks_low_inventory, analyticsProductTable(lists.high_clicks_low_inventory)),
+      card("Product discovery", "Least viewed jerseys", lists.least_viewed, analyticsProductTable(lists.least_viewed)),
+      card("Visibility", "Not viewed in 30 days", lists.not_viewed_30d, analyticsProductTable(lists.not_viewed_30d)),
+      card("Product discovery", "Products with zero views", lists.zero_views, analyticsProductTable(lists.zero_views)),
+      card("Inventory", "Completely sold out", lists.sold_out, analyticsProductTable(lists.sold_out))
+    ]),
+
+    searches: `
+      ${hasDaily("searches") ? `<article class="analytics-card"><header><span>Search behavior</span><h3>Searches per day</h3></header>${analyticsLineChart(data.daily, [{ key: "searches", label: "Searches" }])}</article>` : ""}
+      ${analyticsCardGrid([
+        card("Searches", "Top search terms", data.searches?.terms, analyticsRankedList(data.searches?.terms, "searches")),
+        card("Search quality", "Searches with no results", data.searches?.zero_results, analyticsRankedList(data.searches?.zero_results, "zero_result_searches")),
+        card("Possible typos", "Common misspellings", data.searches?.possible_misspellings, analyticsRankedList(data.searches?.possible_misspellings, "searches")),
+        card("Players searched", "Most searched players", searchEntities.players, analyticsRankedList(searchEntities.players, "searches")),
+        card("Clubs searched", "Most searched clubs", searchEntities.clubs, analyticsRankedList(searchEntities.clubs, "searches")),
+        card("Countries searched", "Most searched countries", searchEntities.countries, analyticsRankedList(searchEntities.countries, "searches")),
+        card("Competitions searched", "Most searched competitions", searchEntities.competitions, analyticsRankedList(searchEntities.competitions, "searches")),
+        card("Popular inventory", "Most viewed teams", data.entities?.teams, analyticsRankedList(data.entities?.teams, "views")),
+        card("Popular inventory", "Most viewed players", data.entities?.players, analyticsRankedList(data.entities?.players, "views")),
+        card("Popular inventory", "Most viewed competitions", data.entities?.competitions, analyticsRankedList(data.entities?.competitions, "views"))
+      ])}`,
+
+    audience: `
+      <section class="analytics-kpi-grid" aria-label="Visit quality">
+        ${kpis([
+          ["Pages / visit", analyticsNumber(current.pages_per_visit, 2), "Average visit"],
+          ["Bounce rate", `${analyticsNumber(current.bounce_rate, 1)}%`, "Left after one page"],
+          ["Avg. visit", analyticsDuration(current.average_session_duration), "Time on site"],
+          ["Unique visitors", analyticsNumber(current.unique_visitors), "In this period"]
+        ])}
+      </section>
+      ${analyticsCardGrid([
+        card("Geography", "Visitors by country", countryRows, analyticsSimpleList(countryRows)),
+        card("United States", "Visitors by state", states, analyticsSimpleList(states)),
+        card("Technology", "Device type", data.devices, analyticsSimpleList(data.devices)),
+        card("Technology", "Browser", data.browsers, analyticsSimpleList(data.browsers))
+      ])}
+      ${(data.source_daily || []).length ? `<article class="analytics-card"><header><span>Acquisition</span><h3>Daily traffic by source</h3></header>${analyticsDailyMatrix(data.source_daily, "source", "visitors")}</article>` : ""}
+      <p class="analytics-privacy-note">Privacy: anonymous browser IDs only; no IP addresses are stored. Location is limited to country and U.S. state when available.</p>`,
+
+    marketplace: `
+      <section class="analytics-card">
+        <header class="analytics-section-heading"><div><span>Marketplace Analytics</span><h3>eBay and Depop clicks</h3></div><div class="analytics-inline-stats"><b>${analyticsNumber(depopClicks)}<small>Depop clicks</small></b><b>${analyticsNumber(ebayClicks)}<small>eBay clicks</small></b><b>${analyticsNumber(market.ctr, 1)}%<small>click rate</small></b></div></header>
+        ${market.general_clicks > 0 ? `<p class="analytics-attribution-note">${analyticsNumber(market.general_clicks)} ${market.general_clicks === 1 ? "click came" : "clicks came"} from a general marketplace link, so ${market.general_clicks === 1 ? "it is" : "they are"} not assigned to a jersey.</p>` : ""}
+        ${hasDaily("marketplace_clicks") ? analyticsLineChart(data.daily, [{ key: "marketplace_clicks", label: "Marketplace clicks" }]) : ""}
+      </section>
+      ${analyticsCardStack([
+        card("By jersey", "Clicks by product", (data.products || []).some(item => item.clicks > 0), analyticsProductTable((data.products || []).filter(item => item.clicks > 0).sort((a, b) => b.clicks - a.clicks).slice(0, 20))),
+        card("Marketplace activity", "Recent marketplace clicks", market.recent_clicks, analyticsMarketplaceClickList(market.recent_clicks)),
+        card("Marketplace", "Daily clicks by marketplace", market.daily, analyticsDailyMatrix(market.daily, "marketplace", "clicks")),
+        card("Conversion", "Highest marketplace CTR", lists.highest_ctr, analyticsProductTable(lists.highest_ctr)),
+        card("Conversion", "Lowest marketplace CTR", lists.lowest_ctr, analyticsProductTable(lists.lowest_ctr)),
+        card("Campaign attribution", "Facebook post results", data.campaigns?.facebook, analyticsCampaignTable(data.campaigns?.facebook))
+      ])}`
+  };
 
   analyticsDashboard.innerHTML = `
-    <section class="analytics-window-grid" aria-label="Visitor totals by period">
-      ${[
-        ["Today", windows.today?.visitors],
-        ["7 days", windows["7d"]?.visitors],
-        ["30 days", windows["30d"]?.visitors],
-        ["All time", windows.all?.visitors]
-      ].map(([label, value]) => `<article><span>${escapeHtml(label)}</span><strong>${analyticsNumber(value)}</strong><small>visitors</small></article>`).join("")}
-    </section>
+    <nav class="analytics-subtabs" role="tablist" aria-label="Analytics sections">
+      ${tabs.map(([key, label]) => `<button type="button" role="tab" data-analytics-view="${key}" aria-selected="${key === analyticsView}">${escapeHtml(label)}</button>`).join("")}
+    </nav>
+    ${tabs.map(([key]) => `<div class="analytics-view" data-analytics-panel="${key}" role="tabpanel"${key === analyticsView ? "" : " hidden"}>${views[key]}</div>`).join("")}`;
+}
 
-    <section class="analytics-kpi-grid" aria-label="Traffic overview">
-      ${[
-        ["Page views", analyticsNumber(current.page_views), "Pages loaded"],
-        ["Unique visitors", analyticsNumber(current.unique_visitors), "Anonymous browsers"],
-        ["Pages / visit", analyticsNumber(current.pages_per_visit, 2), "Average session"],
-        ["Avg. duration", analyticsDuration(current.average_session_duration), "Engaged time"],
-        ["Bounce rate", `${analyticsNumber(current.bounce_rate, 1)}%`, "Approximate"],
-        ["Product views", analyticsNumber(current.product_views), "Jerseys viewed"],
-        ["Marketplace clicks", analyticsNumber(current.marketplace_clicks), "Outbound actions"],
-        ["Marketplace CTR", `${analyticsNumber(current.marketplace_ctr, 1)}%`, "Clicks / product views"]
-      ].map(([label, value, note]) => `<article><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(note)}</small></article>`).join("")}
-    </section>
+// Cards with data are shown; empty ones collapse into one short line so the page stays tidy.
+function analyticsEmptyNote(cards) {
+  if (!cards.length) return "";
+  return `<p class="analytics-empty-group"><strong>No data yet:</strong> ${cards.map(item => escapeHtml(item.title)).join(" · ")}</p>`;
+}
 
-    ${analyticsShopifyFunnel(data)}
-    ${analyticsFunnelBreakdowns(data)}
+function analyticsCardMarkup(item) {
+  return `<article class="analytics-card"><header><span>${escapeHtml(item.kicker)}</span><h3>${escapeHtml(item.title)}</h3></header>${item.body}</article>`;
+}
 
-    <section class="analytics-chart-grid">
-      <article class="analytics-card analytics-card-wide"><header><span>Traffic</span><h3>Daily visitors and page views</h3></header>${analyticsLineChart(data.daily, [{ key: "visitors", label: "Visitors" }, { key: "page_views", label: "Page views" }])}</article>
-      <article class="analytics-card"><header><span>Acquisition</span><h3>Traffic sources</h3></header>${analyticsSourceChart(data.sources)}</article>
-      <article class="analytics-card"><header><span>Marketplace</span><h3>Clicks over time</h3></header>${analyticsLineChart(data.daily, [{ key: "marketplace_clicks", label: "Marketplace clicks" }])}</article>
-      <article class="analytics-card"><header><span>Search behavior</span><h3>Search trends</h3></header>${analyticsLineChart(data.daily, [{ key: "searches", label: "Searches" }])}</article>
-      <article class="analytics-card analytics-card-wide"><header><span>Products</span><h3>Top 10 viewed jerseys</h3></header>${analyticsBarChart(data.product_lists?.most_viewed)}</article>
-      <article class="analytics-card analytics-card-wide"><header><span>Acquisition</span><h3>Daily traffic by source</h3></header>${analyticsDailyMatrix(data.source_daily, "source", "visitors")}</article>
-      <article class="analytics-card analytics-card-wide"><header><span>Marketplace</span><h3>Daily clicks by marketplace</h3></header>${analyticsDailyMatrix(market.daily, "marketplace", "clicks")}</article>
-    </section>
+function analyticsCardStack(cards = []) {
+  const filled = cards.filter(item => item.has);
+  return `${filled.map(analyticsCardMarkup).join("")}${analyticsEmptyNote(cards.filter(item => !item.has))}`;
+}
 
-    <section class="analytics-card">
-      <header class="analytics-section-heading"><div><span>Marketplace Analytics</span><h3>eBay and Depop performance</h3></div><div class="analytics-inline-stats"><b>${analyticsNumber(ebayClicks)}<small>eBay clicks</small></b><b>${analyticsNumber(depopClicks)}<small>Depop clicks</small></b><b>${analyticsNumber(market.ctr, 1)}%<small>overall CTR</small></b></div></header>
-      ${market.general_clicks > 0 ? `<p class="analytics-attribution-note">${analyticsNumber(market.general_clicks)} ${market.general_clicks === 1 ? "click came" : "clicks came"} from a general marketplace link, so ${market.general_clicks === 1 ? "it is" : "they are"} not assigned to a jersey.</p>` : ""}
-      ${analyticsProductTable((data.products || []).filter(item => item.clicks > 0).sort((a, b) => b.clicks - a.clicks).slice(0, 20), "Marketplace clicks by product will appear here.")}
-    </section>
-
-    <section class="analytics-card">
-      <header><span>Marketplace activity</span><h3>Recent marketplace clicks</h3></header>
-      ${analyticsMarketplaceClickList(market.recent_clicks)}
-    </section>
-
-    <section class="analytics-card">
-      <header><span>Campaign attribution</span><h3>Facebook post results</h3></header>
-      ${analyticsCampaignTable(data.campaigns?.facebook)}
-    </section>
-
-    <section class="analytics-detail-grid">
-      <article class="analytics-card"><header><span>Searches</span><h3>Top search terms</h3></header>${analyticsRankedList(data.searches?.terms, "searches")}</article>
-      <article class="analytics-card"><header><span>Search quality</span><h3>Zero-result searches</h3></header>${analyticsRankedList(data.searches?.zero_results, "zero_result_searches", "No zero-result searches in this period.")}</article>
-      <article class="analytics-card"><header><span>Possible typos</span><h3>Common misspellings</h3></header>${analyticsRankedList(data.searches?.possible_misspellings, "searches", "No likely misspellings detected.")}</article>
-      <article class="analytics-card"><header><span>Players searched</span><h3>Most searched players</h3></header>${analyticsRankedList(searchEntities.players, "searches")}</article>
-      <article class="analytics-card"><header><span>Clubs searched</span><h3>Most searched clubs</h3></header>${analyticsRankedList(searchEntities.clubs, "searches")}</article>
-      <article class="analytics-card"><header><span>Countries searched</span><h3>Most searched countries</h3></header>${analyticsRankedList(searchEntities.countries, "searches")}</article>
-      <article class="analytics-card"><header><span>Competitions searched</span><h3>Most searched competitions</h3></header>${analyticsRankedList(searchEntities.competitions, "searches")}</article>
-      <article class="analytics-card"><header><span>Popular inventory</span><h3>Most popular teams</h3></header>${analyticsRankedList(data.entities?.teams, "views")}</article>
-      <article class="analytics-card"><header><span>Popular inventory</span><h3>Most popular players</h3></header>${analyticsRankedList(data.entities?.players, "views")}</article>
-      <article class="analytics-card"><header><span>Popular inventory</span><h3>Most popular competitions</h3></header>${analyticsRankedList(data.entities?.competitions, "views")}</article>
-      <article class="analytics-card"><header><span>Geography</span><h3>Visitors by country</h3></header>${analyticsSimpleList(countryRows)}</article>
-      <article class="analytics-card"><header><span>United States</span><h3>Visitors by state</h3></header>${analyticsSimpleList(states)}</article>
-      <article class="analytics-card"><header><span>Technology</span><h3>Device type</h3></header>${analyticsSimpleList(data.devices)}</article>
-      <article class="analytics-card"><header><span>Technology</span><h3>Browser breakdown</h3></header>${analyticsSimpleList(data.browsers)}</article>
-    </section>
-
-    <section class="analytics-intelligence">
-      <article class="analytics-card"><header><span>Opportunity</span><h3>Highest views with no clicks</h3></header>${analyticsProductTable(data.product_lists?.high_views_no_clicks)}</article>
-      <article class="analytics-card"><header><span>Restock signals</span><h3>High clicks and low inventory</h3></header>${analyticsProductTable(data.product_lists?.high_clicks_low_inventory)}</article>
-      <article class="analytics-card"><header><span>Inventory</span><h3>Completely sold out</h3></header>${analyticsProductTable(data.product_lists?.sold_out)}</article>
-      <article class="analytics-card"><header><span>Visibility</span><h3>Not viewed in 30 days</h3></header>${analyticsProductTable(data.product_lists?.not_viewed_30d)}</article>
-      <article class="analytics-card"><header><span>Product discovery</span><h3>Products with zero views</h3></header>${analyticsProductTable(data.product_lists?.zero_views)}</article>
-      <article class="analytics-card"><header><span>Product discovery</span><h3>Least viewed jerseys</h3></header>${analyticsProductTable(data.product_lists?.least_viewed)}</article>
-      <article class="analytics-card"><header><span>Recently viewed</span><h3>Latest product interest</h3></header>${analyticsProductTable(data.product_lists?.recently_viewed)}</article>
-      <article class="analytics-card"><header><span>Conversion</span><h3>Highest marketplace CTR</h3></header>${analyticsProductTable(data.product_lists?.highest_ctr)}</article>
-      <article class="analytics-card"><header><span>Conversion</span><h3>Lowest marketplace CTR</h3></header>${analyticsProductTable(data.product_lists?.lowest_ctr)}</article>
-    </section>
-
-    <section class="analytics-card analytics-recommendations">
-      <header><span>Automatic insights</span><h3>Recommendations</h3></header>
-      <ul>${(data.recommendations || []).map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
-      <p>Privacy: anonymous browser IDs only; no IP addresses are stored. Location is limited to country and U.S. state when available.</p>
-    </section>`;
+function analyticsCardGrid(cards = []) {
+  const filled = cards.filter(item => item.has);
+  return `${filled.length ? `<section class="analytics-detail-grid">${filled.map(analyticsCardMarkup).join("")}</section>` : ""}${analyticsEmptyNote(cards.filter(item => !item.has))}`;
 }
 
 async function loadAnalytics() {
@@ -5319,6 +5357,13 @@ analyticsRange?.addEventListener("change", () => {
   loadAnalytics();
 });
 exportAnalytics?.addEventListener("click", exportAnalyticsCsv);
+analyticsDashboard?.addEventListener("click", event => {
+  const button = event.target.closest("[data-analytics-view]");
+  if (!button) return;
+  analyticsView = button.dataset.analyticsView;
+  analyticsDashboard.querySelectorAll("[data-analytics-view]").forEach(tab => tab.setAttribute("aria-selected", String(tab === button)));
+  analyticsDashboard.querySelectorAll("[data-analytics-panel]").forEach(panel => { panel.hidden = panel.dataset.analyticsPanel !== analyticsView; });
+});
 salesSearch?.addEventListener("input", renderSales);
 salesPlatform?.addEventListener("change", renderSales);
 salesDate?.addEventListener("change", renderSales);
