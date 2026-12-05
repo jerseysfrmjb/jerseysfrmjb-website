@@ -274,7 +274,10 @@
     ensureCartInterface({ showBanner: true });
     applyLiveCheckoutCopy();
     document.dispatchEvent(new CustomEvent("jfb:checkout-live"));
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => {
+    // storefront.js waits for this check instead of flashing "Depop only" first.
+    if (!window.jfbCheckoutLive) window.applyTemporaryPurchaseMode?.();
+  });
 
   if (cartId()) api({ action: "get", cart_id: cartId() }).then(data => saveCart(data.cart)).catch(() => saveCart(null));
 })(window, document);

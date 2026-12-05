@@ -1,4 +1,4 @@
-const STOREFRONT_STYLE_VERSION = "checkout-promo-1";
+const STOREFRONT_STYLE_VERSION = "holiday-1";
 
 document.querySelectorAll('link[rel="stylesheet"][href*="styles.css"]').forEach(stylesheet => {
   const url = new URL(stylesheet.href, window.location.href);
@@ -546,6 +546,9 @@ function applyTemporaryPurchaseMode() {
     }
   }
 
+}
+
+function applyEbayPaused() {
   // eBay selling is paused: drop store/listing links but keep the feedback
   // profile so past eBay reviews stay visible.
   document.querySelectorAll('a[href*="ebay.com"]:not([href*="/fdbk/"]), a[href*="ebay.us"]').forEach(link => link.remove());
@@ -644,17 +647,25 @@ function christmasBannerMessage(now = new Date()) {
   if (now.getTime() >= CHRISTMAS_BANNER_END) return null;
   const isLastCall = now.getFullYear() === 2026 && now.getMonth() === 11 && now.getDate() >= 18;
   return isLastCall
-    ? { title: "Last call for Christmas!", body: "Order today (Fri, Dec 18) and it can still make it, but farther addresses may not arrive by the 25th." }
-    : { title: "Christmas delivery:", body: "Order by Thursday, Dec 17 to make sure your jersey arrives before Christmas." };
+    ? { title: "Last call for Christmas", chip: "Order today", body: "Farther addresses may not arrive by the 25th." }
+    : { title: "Christmas delivery", chip: "Order by Thu, Dec 17", body: "to make sure your jersey arrives before Christmas." };
 }
 
 function applyChristmasBanner() {
   const message = christmasBannerMessage();
   if (!message || document.querySelector(".holiday-banner") || !document.body) return;
+  try {
+    if (sessionStorage.getItem("jfb_holiday_banner_closed") === "1") return;
+  } catch {}
   const banner = document.createElement("div");
   banner.className = "holiday-banner";
-  banner.setAttribute("role", "status");
-  banner.innerHTML = `<span aria-hidden="true">&#127876;</span> <strong>${escapeHtml(message.title)}</strong> ${escapeHtml(message.body)} <a href="/shop-all?stock=available#inventory">Shop now</a>`;
+  banner.setAttribute("role", "region");
+  banner.setAttribute("aria-label", "Christmas delivery");
+  banner.innerHTML = `<div class="holiday-banner-inner"><span class="holiday-banner-icon" aria-hidden="true">&#127876;</span><p><strong>${escapeHtml(message.title)}</strong><span class="holiday-banner-chip">${escapeHtml(message.chip)}</span><span class="holiday-banner-body">${escapeHtml(message.body)}</span></p><a class="holiday-banner-cta" href="/shop-all?stock=available#inventory">Shop now <span aria-hidden="true">&rarr;</span></a><button class="holiday-banner-close" type="button" aria-label="Close Christmas banner">&times;</button></div>`;
+  banner.querySelector(".holiday-banner-close").addEventListener("click", () => {
+    banner.remove();
+    try { sessionStorage.setItem("jfb_holiday_banner_closed", "1"); } catch {}
+  });
   document.body.prepend(banner);
 }
 
@@ -1184,7 +1195,10 @@ async function renderMarketplaceFeedback() {
   ]);
 }
 
-applyTemporaryPurchaseMode();
+applyEbayPaused();
+// Pages with shopify-cart.js let it decide after checking checkout status, so
+// visitors don't see a "Depop only" banner flash before the live wording.
+if (!document.querySelector('script[src*="shopify-cart.js"]')) applyTemporaryPurchaseMode();
 initProductLightbox();
 renderInventoryGrids();
 renderFeaturedGrid();

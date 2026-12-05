@@ -159,8 +159,8 @@ assert.match(barcelonaHtml, /width="1280" height="1280" loading="lazy"/);
 assert.match(barcelonaHtml, /Depop purchase option/i);
 assert.match(barcelonaHtml, /Shopify checkout and eBay are temporarily unavailable/);
 assert.doesNotMatch(barcelonaHtml, /secure (?:Shopify|website) checkout/i);
-assert.match(barcelonaHtml, /styles\.css\?v=checkout-promo-1/);
-assert.match(barcelonaHtml, /storefront\.js\?v=checkout-promo-1/);
+assert.match(barcelonaHtml, /styles\.css\?v=holiday-1/);
+assert.match(barcelonaHtml, /storefront\.js\?v=holiday-1/);
 assert.doesNotMatch(barcelonaHtml, /Are these Barcelona jerseys new|list the condition/);
 const liveBarcelonaHtml = renderSeoCollectionPage(barcelonaProducts, "teams", {
   siteOrigin: "https://jerseysfrmjb.com",

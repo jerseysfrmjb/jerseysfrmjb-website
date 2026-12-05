@@ -6325,10 +6325,19 @@
   .product-mobile-shopify-bar .product-mobile-cart-button{min-width:76px}
 }
 .kit-included{margin:8px 0 0;color:var(--maroon);font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-.holiday-banner{position:relative;z-index:60;padding:9px 16px;background:#14532d;color:#fff;font-size:14px;line-height:1.4;text-align:center}
-.holiday-banner strong{font-weight:800}
-.holiday-banner a{color:#fde68a;font-weight:800;text-decoration:underline;white-space:nowrap;margin-left:4px}
-@media (max-width:600px){.holiday-banner{font-size:13px;padding:8px 12px}}
+.holiday-banner{position:relative;z-index:60;overflow:hidden;color:#fff;background:linear-gradient(100deg,#0d3b2a 0%,#14532d 45%,#7a1f2b 100%);font:500 14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.holiday-banner::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(circle,#fff 0 1px,transparent 1.5px),radial-gradient(circle,#fff 0 1px,transparent 1.5px);background-size:46px 46px,29px 29px;background-position:0 0,13px 17px}
+.holiday-banner-inner{position:relative;max-width:1180px;margin:0 auto;padding:9px 48px 9px 20px;display:flex;align-items:center;justify-content:center;gap:12px}
+.holiday-banner-icon{font-size:18px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.holiday-banner p{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:#fff}
+.holiday-banner strong{font-weight:800;letter-spacing:.01em}
+.holiday-banner-chip{display:inline-block;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);font-weight:700;white-space:nowrap}
+.holiday-banner-body{color:rgba(255,255,255,.88)}
+.holiday-banner-cta{flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#fff;color:#14532d!important;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18);transition:transform .15s ease,box-shadow .15s ease}
+.holiday-banner-cta:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.holiday-banner-close{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.holiday-banner-close:hover{background:rgba(255,255,255,.24)}
+@media (max-width:700px){.holiday-banner{font-size:12.5px}.holiday-banner-inner{justify-content:flex-start;gap:10px;padding:8px 44px 8px 12px}.holiday-banner-icon{display:none}.holiday-banner-body{display:none}.holiday-banner-cta{padding:5px 11px;font-size:12px}.holiday-banner-close{right:8px;width:26px;height:26px}}
 .poshmark-icon{background:#7f0353;color:#fff}
 @media(min-width:1101px){.reviews-only{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(min-width:901px) and (max-width:1100px){.reviews-only .poshmark-slider{grid-column:1/-1;max-width:calc(50% - 8px);justify-self:center;width:100%}}
