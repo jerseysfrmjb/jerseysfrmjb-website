@@ -783,7 +783,7 @@ const pageRow = row({
   shopify_product_id: "gid://shopify/Product/100",
   shopify_variants_json: JSON.stringify([{ size: "M", variant_id: "gid://shopify/ProductVariant/9" }])
 });
-const pageModel = buildProductPageModel(pageRow, { siteOrigin: "https://jerseysfrmjb.com", shopifyCheckoutEnabled: true });
+const pageModel = buildProductPageModel(pageRow, { siteOrigin: "https://jerseysfrmjb.com", shopifyCheckoutEnabled: true, catalogFromShopify: true });
 assert.equal(pageModel.shopify.enabled, true);
 const pageHtml = renderProductPage(pageModel);
 assert.match(pageHtml, /data-shopify-add/);
@@ -816,11 +816,11 @@ assert.match(clientSource, /localStorage/);
 assert.match(clientSource, /Secure Shopify checkout is live/);
 assert.match(clientSource, /Only available sizes are shown/);
 assert.doesNotMatch(clientSource, /SHOPIFY_(ADMIN|STOREFRONT|WEBHOOK)/);
-assert.match(storefrontSource, /Choose Size &amp; Buy/);
-assert.match(storefrontSource, /Secure Shopify checkout/);
+assert.match(storefrontSource, /Choose Size <span aria-hidden="true">&rarr;<\/span>/, "cards link to the jersey page to pick a size");
+assert.match(clientSource, /Secure Shopify checkout/, "the checkout notice lives in shopify-cart.js");
 assert.match(storefrontSource, /requestedStock === "available"/);
 assert.match(storefrontSource, /item\.featured && isAvailable\(item\)/);
-assert.match(productPageSource, /if \(shopify\.checkout\) await ensureShopifySchema/);
+assert.match(productPageSource, /if \(shopify\.checkout && !catalogMode\) await ensureShopifySchema/, "D1 Shopify tables are only needed outside Shopify catalog mode");
 
 console.log("Shopify checkout integration tests passed:");
 console.log("- disabled-by-default flags and credential privacy");

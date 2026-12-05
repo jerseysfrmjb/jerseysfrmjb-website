@@ -6329,3 +6329,8 @@
 .holiday-banner strong{font-weight:800}
 .holiday-banner a{color:#fde68a;font-weight:800;text-decoration:underline;white-space:nowrap;margin-left:4px}
 @media (max-width:600px){.holiday-banner{font-size:13px;padding:8px 12px}}
+.poshmark-icon{background:#7f0353;color:#fff}
+@media(min-width:1101px){.reviews-only{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(min-width:901px) and (max-width:1100px){.reviews-only .poshmark-slider{grid-column:1/-1;max-width:calc(50% - 8px);justify-self:center;width:100%}}
+/* Footer: .site-footer div{display:flex} was overriding the stacked mobile footer grid */
+@media(max-width:780px){.site-footer .footer-shell{display:grid;grid-template-columns:minmax(0,1fr)}}
