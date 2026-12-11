@@ -406,6 +406,23 @@ export function buildCatalogProducts(rows = [], options = {}) {
   });
 }
 
+// Google Merchant Center rejects item IDs over 50 characters. Short IDs stay as they are;
+// longer ones are cut and given a stable 8-character hash so they never collide or change.
+export const FEED_ID_MAX_LENGTH = 50;
+
+export function feedItemId(value = "") {
+  const id = String(value || "").trim();
+  if (id.length <= FEED_ID_MAX_LENGTH) return id;
+  let hash = 0x811c9dc5;
+  for (const char of id) {
+    hash ^= char.codePointAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  const suffix = hash.toString(16).padStart(8, "0");
+  const head = id.slice(0, FEED_ID_MAX_LENGTH - suffix.length - 1).replace(/-+$/, "");
+  return `${head}-${suffix}`;
+}
+
 function csvCell(value) {
   const text = String(value ?? "");
   return `"${text.replace(/"/g, '""')}"`;
@@ -414,7 +431,9 @@ function csvCell(value) {
 export function productsToCsv(products = []) {
   const rows = [
     CSV_COLUMNS.map(csvCell).join(","),
-    ...products.map(product => CSV_COLUMNS.map(column => csvCell(product[column])).join(","))
+    ...products.map(product => CSV_COLUMNS.map(column =>
+      csvCell(column === "id" ? feedItemId(product.id) : product[column])
+    ).join(","))
   ];
   return "\uFEFF" + rows.join("\r\n") + "\r\n";
 }

@@ -3,7 +3,7 @@ import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { buildCatalogProducts, CSV_COLUMNS } from "../functions/api/catalog/_products.js";
+import { buildCatalogProducts, CSV_COLUMNS, feedItemId, productsToCsv } from "../functions/api/catalog/_products.js";
 import { onRequestGet as getCatalog } from "../functions/api/catalog/[format].js";
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -216,6 +216,21 @@ for (const product of fullCatalog) {
     await access(path.join(workspace, decodeURIComponent(imageUrl.pathname.replace(/^\/+/, ""))));
   }
 }
+
+const longId = "erling-haaland-9-norway-2026-world-cup-home-jersey-kit-fan-version-medium";
+assert.equal(feedItemId("liverpool-26-27-home-jersey-kit-fan-version-medium"), "liverpool-26-27-home-jersey-kit-fan-version-medium", "short IDs are unchanged");
+assert.ok(feedItemId(longId).length <= 50, "long IDs fit Google's 50-character limit");
+assert.equal(feedItemId(longId), feedItemId(longId), "shortened IDs are stable");
+assert.notEqual(
+  feedItemId("children-real-madrid-third-kit-26-27-jersey-kit-fan-version-top-shorts-socks"),
+  feedItemId("children-real-madrid-third-kit-26-27-jersey-kit-fan-version-top-shorts-socks-size-28"),
+  "IDs sharing a long prefix stay distinct"
+);
+const longCsv = productsToCsv(buildCatalogProducts([inventoryRow(facebookItem, { id: longId })], {
+  siteOrigin: "https://jerseysfrmjb.com"
+}));
+assert.match(longCsv, new RegExp(`"${feedItemId(longId)}"`), "CSV uses the shortened ID");
+assert.match(longCsv, new RegExp(`/products/${longId}"`), "CSV link keeps the full page address");
 
 console.log("Catalog feed tests passed:");
 console.log(`- in stock with Facebook price: ${facebookItem.id}`);
