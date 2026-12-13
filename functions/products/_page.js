@@ -246,9 +246,11 @@ export function buildProductPageModel(row = {}, options = {}) {
   const category = categoryDetails(row.category);
   const images = productImages(row, siteOrigin, identity, season);
   const links = parseJson(row.links, row.links || {});
-  const synchronizedPrices = synchronizedMarketplacePrices(row);
+  // With Shopify as the catalog, Depop prices are set on Depop itself, so the site
+  // does not guess them from the website price (which may be on sale).
+  const synchronizedPrices = options.catalogFromShopify ? {} : synchronizedMarketplacePrices(row);
   const marketplaces = MARKETPLACES.flatMap(marketplace => {
-    const price = synchronizedPrices[marketplace.name];
+    const price = synchronizedPrices[marketplace.name] ?? null;
     const link = marketplaceUrl(links?.[marketplace.key], marketplace.hosts) || marketplace.defaultUrl || "";
     if (price === null && !link) return [];
     return [{
@@ -721,7 +723,9 @@ export function renderProductPage(model) {
   const schema = structuredProduct(model);
   const breadcrumbs = breadcrumbSchema(model);
   const faqs = productFaqs(model);
-  const ogPrice = model.marketplaces.find(marketplace => marketplace.price !== null)?.priceDisplay || "";
+  const ogPrice = model.shopify?.enabled
+    ? model.shopify.price.toFixed(2)
+    : model.marketplaces.find(marketplace => marketplace.price !== null)?.priceDisplay || "";
   const stockMarkup = model.sizes.map(size => `
       <li>
         <strong>${escapeHtml(size.label)}</strong>

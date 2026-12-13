@@ -260,8 +260,12 @@ function productFilterIdentity(item = {}) {
     : lowered.includes("champions league") || lowered.includes("ucl")
       ? "Champions League"
       : item.category === "retro" ? "Retro" : (league || "Club");
-  const prices = synchronizedMarketplacePrices(item);
-  const price = [prices.Depop, prices.eBay].filter(value => Number.isFinite(Number(value))).map(Number).sort((a, b) => a - b)[0] ?? null;
+  const prices = item.shopify_product_id
+    ? { Depop: websiteCheckoutPrice(item), eBay: null }
+    : synchronizedMarketplacePrices(item);
+  const price = [prices.Depop, prices.eBay]
+    .filter(value => value !== null && value !== undefined && Number.isFinite(Number(value)))
+    .map(Number).sort((a, b) => a - b)[0] ?? null;
   return { player, team, competition, season, price };
 }
 
@@ -400,6 +404,8 @@ function numericPublicPrice(value) {
 }
 
 function synchronizedMarketplacePrices(item = {}) {
+  // Shopify-catalog items: Depop prices live on Depop, so never guess them from the website (sale) price.
+  if (item.shopify_product_id) return { Depop: null, eBay: null };
   const savedPrices = item.platform_prices || {};
   const savedDepop = numericPublicPrice(savedPrices.Depop);
   const savedEbay = numericPublicPrice(savedPrices.eBay);
@@ -438,7 +444,9 @@ function renderPlatformAvailability(item = {}, available = true) {
   const links = item.links || {};
   const offers = PUBLIC_MARKETPLACES.flatMap(platform => {
     const value = synchronizedPrices[platform.name] ?? savedPrices[platform.name];
-    if (value === null || value === undefined || String(value).trim() === "") return [];
+    if (value === null || value === undefined || String(value).trim() === "") {
+      return item.shopify_product_id && platform.name === "Depop" ? [{ ...platform, price: "" }] : [];
+    }
     const amount = Number(value);
     if (!Number.isFinite(amount) || amount < 0) return [];
     return [{ ...platform, price: formatPriceValue(amount) }];
@@ -463,7 +471,7 @@ function renderPlatformAvailability(item = {}, available = true) {
             : `<span class="platform-buy-button disabled" aria-disabled="true">Sold Out</span>`;
           return `
             <div class="platform-offer">
-              <div class="platform-offer-label"><div class="platform-name"><span aria-hidden="true">${escapeHtml(offer.icon)}</span>${escapeHtml(offer.name)}</div><b>&mdash; $${escapeHtml(offer.price)}</b></div>
+              <div class="platform-offer-label"><div class="platform-name"><span aria-hidden="true">${escapeHtml(offer.icon)}</span>${escapeHtml(offer.name)}</div>${offer.price ? `<b>&mdash; $${escapeHtml(offer.price)}</b>` : ""}</div>
               ${action}
             </div>`;
         }).join("")}
