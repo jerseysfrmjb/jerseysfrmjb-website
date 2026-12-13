@@ -6374,3 +6374,19 @@
 .product-mobile-action-intro strong .product-save-badge {
   font-size: 0.7em;
 }
+
+/* Shop cards: buy on the website (price, size, Add to Cart), Depop as a secondary link */
+.card-checkout{display:grid;gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid #e7e1da}
+article .card-checkout p.card-price{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:6px;margin:0;padding:0;background:none;border-radius:0;font-size:15px;font-weight:400;color:#1a1616}
+.card-checkout .card-price s{color:#8a807b;font-size:14px}
+.card-checkout .card-price strong{color:var(--maroon);font-size:22px;line-height:1}
+.card-checkout .card-price em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#fff;background:#b3261e;border-radius:999px;padding:3px 8px}
+.card-size-select{display:grid;gap:4px;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--maroon)}
+.card-size-select select{font:inherit;font-size:13px;letter-spacing:0;text-transform:none;color:#1a1616;padding:8px 10px;border:1px solid #cfc6bd;border-radius:8px;background:#fff}
+.card-add-button{width:100%;border:0;border-radius:999px;background:var(--maroon);color:#fff;font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;padding:13px 16px;cursor:pointer;box-shadow:0 8px 18px #7a102e33;transition:transform .15s ease,filter .15s ease}
+.card-add-button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.card-checkout.is-saving .card-add-button{opacity:.65;cursor:progress}
+article .card-checkout p.card-checkout-status{display:block;margin:0;padding:0;background:none;font-size:12px;font-weight:600;color:#5c514c;text-align:center}
+article .card-checkout p.card-checkout-status:empty{display:none}
+.card-depop-link{justify-self:center;font-size:12px;font-weight:700;color:#5c514c;text-decoration:underline;text-underline-offset:3px}
+.card-depop-link:hover{color:var(--maroon)}@media(max-width:780px){.featured-card .card-checkout{gap:6px;margin-top:8px;padding-top:8px}article.featured-card .card-checkout p.card-price{gap:3px}article.featured-card .card-checkout p.card-price strong{font-size:17px}.featured-card .card-checkout .card-price s{font-size:11px}.featured-card .card-checkout .card-price em{font-size:8px;padding:2px 6px}.featured-card .card-add-button{font-size:10px;letter-spacing:.4px;padding:10px 6px;white-space:nowrap}.featured-card .card-depop-link{font-size:10px;text-align:center}}

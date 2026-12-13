@@ -761,12 +761,12 @@ export function renderProductPage(model) {
   <script type="application/ld+json">${jsonForHtml(breadcrumbs)}</script>
   <script type="application/ld+json">${jsonForHtml(faqSchema(faqs))}</script>
   <link rel="preconnect" href="https://cdn.shopify.com">
-  <link rel="stylesheet" href="/styles.css?v=holiday-2">
+  <link rel="stylesheet" href="/styles.css?v=holiday-3">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-2" defer></script>
-  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-2" defer></script>' : ""}
+  <script src="/storefront.js?v=holiday-3" defer></script>
+  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-3" defer></script>' : ""}
 </head>
 <body class="product-page-body has-mobile-product-actions">
   ${holidayBannerMarkup()}
@@ -854,11 +854,11 @@ export function renderProductNotFound(siteOrigin = DEFAULT_SITE_ORIGIN) {
   <meta name="description" content="This jersey could not be found in the current JerseysFrmJB inventory.">
   <meta name="robots" content="noindex,follow">
   <link rel="canonical" href="${escapeHtml(`${origin}/shop-all`)}">
-  <link rel="stylesheet" href="/styles.css?v=holiday-2">
+  <link rel="stylesheet" href="/styles.css?v=holiday-3">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-2" defer></script>
+  <script src="/storefront.js?v=holiday-3" defer></script>
 </head>
 <body class="product-page-body">
   ${headerMarkup()}

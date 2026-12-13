@@ -1,4 +1,4 @@
-const STOREFRONT_STYLE_VERSION = "holiday-2";
+const STOREFRONT_STYLE_VERSION = "holiday-3";
 
 document.querySelectorAll('link[rel="stylesheet"][href*="styles.css"]').forEach(stylesheet => {
   const url = new URL(stylesheet.href, window.location.href);
@@ -507,8 +507,35 @@ function websiteCheckoutPrice(item = {}) {
   return numericPublicPrice(item.website_price) ?? numericPublicPrice(item.base_price ?? item.price);
 }
 
+// Shopify-catalog cards buy straight from the card: price (with sale), size, Add to Cart.
+// shopify-cart.js handles any [data-shopify-product] block with a [data-shopify-size] field.
+function sellsOnWebsite(item = {}, available = true) {
+  return Boolean(available && item.shopify_product_id && activeSizes(item).length && websiteCheckoutPrice(item));
+}
+
+function cardPriceMarkup(item = {}) {
+  const price = websiteCheckoutPrice(item);
+  const was = numericPublicPrice(item.compare_at_price);
+  const now = `<strong>$${escapeHtml(formatPriceValue(price))}</strong>`;
+  if (was === null || was <= price) return `<p class="card-price">${now}</p>`;
+  return `<p class="card-price"><s>$${escapeHtml(formatPriceValue(was))}</s> ${now} <em>Save $${escapeHtml(formatPriceValue(was - price))}</em></p>`;
+}
+
 function renderWebsiteCheckout(item = {}, available = true) {
-  return "";
+  if (!sellsOnWebsite(item, available)) return "";
+  const sizes = activeSizes(item);
+  const sizeField = sizes.length === 1
+    ? `<input type="hidden" data-shopify-size value="${escapeHtml(sizes[0])}">`
+    : `<label class="card-size-select"><span>Size</span><select data-shopify-size><option value="">Choose a size</option>${sizes.map(size => `<option value="${escapeHtml(size)}">${escapeHtml(sizeLabel(size) || size)}</option>`).join("")}</select></label>`;
+  const depop = (item.links && item.links.depop) || DEFAULT_PURCHASE_URL;
+  return `
+    <div class="card-checkout" data-shopify-product data-product-id="${escapeHtml(item.id || "")}" data-product-name="${escapeHtml(item.name || "")}" data-product-price="${escapeHtml(Number(websiteCheckoutPrice(item)).toFixed(2))}">
+      ${cardPriceMarkup(item)}
+      ${sizeField}
+      <button class="card-add-button" type="button" data-shopify-add>Add to Cart</button>
+      <p class="card-checkout-status" data-shopify-status aria-live="polite"></p>
+      <a class="card-depop-link" href="${escapeHtml(depop)}" target="_blank" rel="noopener" data-analytics-product-id="${escapeHtml(item.id || "")}" data-analytics-product-name="${escapeHtml(item.name || "")}" data-analytics-marketplace="Depop">Also available on Depop <span aria-hidden="true">&nearr;</span></a>
+    </div>`;
 }
 
 function applyTemporaryPurchaseMode() {
@@ -780,10 +807,9 @@ function renderProductCard(item) {
       ${item.category === "kids" ? '<p class="kit-included">Matching socks included</p>' : ""}
       ${available ? "" : '<p class="notice sold">Out of Stock</p>'}
       <h2><a class="product-title-link" href="${escapeHtml(productDetailsUrl(item.id))}">${escapeHtml(item.name)}</a></h2>
-      <a class="product-details-button" href="${escapeHtml(productDetailsUrl(item.id))}" aria-label="${available ? "Choose a size for" : "View jersey details for"} ${escapeHtml(item.name)}">${available ? "Choose Size" : "View Jersey Details"} <span aria-hidden="true">&rarr;</span></a>
+      ${sellsOnWebsite(item, available) ? "" : `<a class="product-details-button" href="${escapeHtml(productDetailsUrl(item.id))}" aria-label="${available ? "Choose a size for" : "View jersey details for"} ${escapeHtml(item.name)}">${available ? "Choose Size" : "View Jersey Details"} <span aria-hidden="true">&rarr;</span></a>`}
       <p data-card-size>${escapeHtml(sizes)}</p>
-      ${renderPlatformAvailability(item, available)}
-      ${renderWebsiteCheckout(item, available)}
+      ${sellsOnWebsite(item, available) ? renderWebsiteCheckout(item, available) : renderPlatformAvailability(item, available)}
     </article>`;
 }
 
@@ -798,10 +824,9 @@ function renderFeaturedCard(item, index) {
       <div class="featured-copy">
         <span>FEATURED JERSEY ${String(index + 1).padStart(2, "0")}</span>
         <h3><a class="product-title-link" href="${escapeHtml(productDetailsUrl(item.id))}">${escapeHtml(item.name)}</a></h3>
-        <a class="product-details-button" href="${escapeHtml(productDetailsUrl(item.id))}" aria-label="Choose a size for ${escapeHtml(item.name)}">Choose Size <span aria-hidden="true">&rarr;</span></a>
+        ${sellsOnWebsite(item, available) ? "" : `<a class="product-details-button" href="${escapeHtml(productDetailsUrl(item.id))}" aria-label="Choose a size for ${escapeHtml(item.name)}">Choose Size <span aria-hidden="true">&rarr;</span></a>`}
         <div class="featured-meta"><p>${escapeHtml(available ? displaySize(item) : "Sold out")}</p></div>
-        ${renderPlatformAvailability(item, available)}
-        ${renderWebsiteCheckout(item, available)}
+        ${sellsOnWebsite(item, available) ? renderWebsiteCheckout(item, available) : renderPlatformAvailability(item, available)}
       </div>
     </article>`;
 }
