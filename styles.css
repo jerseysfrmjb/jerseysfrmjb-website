@@ -6350,3 +6350,27 @@
 .holiday-banner-new-year::before{opacity:.45;background-image:radial-gradient(circle,#fcd34d 0 1px,transparent 1.5px),radial-gradient(circle,#fff 0 1px,transparent 1.5px);background-size:41px 41px,27px 27px}
 .holiday-banner-new-year .holiday-banner-chip{background:rgba(252,211,77,.16);border-color:rgba(252,211,77,.45);color:#fde68a}
 .holiday-banner-new-year .holiday-banner-cta{color:#1e1b4b!important}
+
+/* Sale price on product pages */
+.product-was-price {
+  opacity: 0.55;
+  font-weight: 400;
+  font-size: 0.7em;
+  margin-right: 0.15em;
+}
+.product-save-badge {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0.15em 0.5em;
+  border-radius: 999px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 0.45em;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.product-mobile-action-intro strong .product-save-badge {
+  font-size: 0.7em;
+}

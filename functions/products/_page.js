@@ -282,6 +282,8 @@ export function buildProductPageModel(row = {}, options = {}) {
     sizes: availableSizes.filter(size => mappedSizes.has(size.name))
   };
   shopify.enabled = Boolean(shopify.enabled && shopify.price >= 0 && shopify.sizes.length);
+  const compareAt = numericPrice(row.compare_at_price);
+  shopify.compareAt = compareAt !== null && compareAt > shopify.price ? compareAt : null;
 
   return {
     id,
@@ -476,11 +478,18 @@ function productFaqs(model) {
   ];
 }
 
+function salePriceMarkup(shopify = {}) {
+  const now = `$${escapeHtml(shopify.price.toFixed(2))}`;
+  if (!shopify.compareAt) return now;
+  const savings = (shopify.compareAt - shopify.price).toFixed(2).replace(/\.00$/, "");
+  return `<s class="product-was-price" aria-label="Was $${escapeHtml(shopify.compareAt.toFixed(2))}">$${escapeHtml(shopify.compareAt.toFixed(2))}</s> ${now} <em class="product-save-badge">Save $${escapeHtml(savings)}</em>`;
+}
+
 function shopifyCheckoutMarkup(model) {
   if (!model.available || !model.shopify?.enabled) return "";
   return `
     <section class="shopify-checkout-card" id="website-checkout" data-shopify-product data-product-id="${escapeHtml(model.id)}" data-product-name="${escapeHtml(model.title)}" data-product-price="${escapeHtml(model.shopify.price.toFixed(2))}">
-      <div class="product-section-heading"><span>Secure Shopify checkout</span><h2>$${escapeHtml(model.shopify.price.toFixed(2))}</h2></div>
+      <div class="product-section-heading"><span>Secure Shopify checkout</span><h2>${salePriceMarkup(model.shopify)}</h2></div>
       <p>Choose an available size, then add it to your website cart or buy it now.</p>
       <label><span>Size</span><select data-shopify-size required><option value="">Choose a size</option>${model.shopify.sizes.map(size => `<option value="${escapeHtml(size.name)}">${escapeHtml(size.label)}</option>`).join("")}</select></label>
       <div class="shopify-checkout-actions">
@@ -609,7 +618,7 @@ function mobileActionMarkup(model) {
   if (model.shopify?.enabled && !activeMarketplaces.length) {
     return `
       <aside class="product-mobile-action-bar product-mobile-shopify-bar" aria-label="Website checkout options">
-        <div class="product-mobile-action-intro"><span>Secure Shopify checkout</span><strong>$${escapeHtml(model.shopify.price.toFixed(2))}</strong></div>
+        <div class="product-mobile-action-intro"><span>Secure Shopify checkout</span><strong>${salePriceMarkup(model.shopify)}</strong></div>
         <nav aria-label="Buy this jersey through the website">
           <a class="product-mobile-marketplace-button product-mobile-checkout-button" href="#website-checkout">Choose Size</a>
           <button class="product-mobile-marketplace-button product-mobile-cart-button" type="button" data-shopify-cart-open>Cart <b data-shopify-cart-count>0</b></button>

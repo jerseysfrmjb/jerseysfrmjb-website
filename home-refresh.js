@@ -36,7 +36,12 @@
 
   function priceLabel(item) {
     const price = typeof websiteCheckoutPrice === "function" ? websiteCheckoutPrice(item) : Number(item.price);
-    return Number.isFinite(price) && price > 0 ? `$${formatPriceValue(price)}` : "";
+    if (!(Number.isFinite(price) && price > 0)) return "";
+    const now = escapeHtml(`$${formatPriceValue(price)}`);
+    const was = Number(item.compare_at_price);
+    return Number.isFinite(was) && was > price
+      ? `<s class="was-price">${escapeHtml(`$${formatPriceValue(was)}`)}</s> ${now}`
+      : now;
   }
 
   function newestFirst(items) {
@@ -64,7 +69,7 @@
           <span class="na-cat">${escapeHtml(categoryLabel(item.category))}</span>
           <h3><a href="${escapeHtml(url)}" title="${escapeHtml(item.name)}">${player ? `<small>${escapeHtml(player)}</small>` : ""}${escapeHtml(title)}</a></h3>
           <div class="na-row">
-            ${price ? `<span class="na-price">${escapeHtml(price)}</span>` : ""}
+            ${price ? `<span class="na-price">${price}</span>` : ""}
             ${size ? `<span class="na-size">Size ${escapeHtml(size)}</span>` : ""}
           </div>
           <a class="na-buy" href="${escapeHtml(url)}" aria-label="Shop ${escapeHtml(alt.replace(/ soccer jersey front view$/, ""))}">Shop now <span aria-hidden="true">&rarr;</span></a>
@@ -130,7 +135,7 @@
       return `
         <a class="showcase-card showcase-card-${index + 1}" href="${escapeHtml(productDetailsUrl(item.id))}" aria-label="${escapeHtml(item.name)}">
           <img src="${escapeHtml(shopifySized(item.photos[0].src, 700))}" alt="" width="700" height="700" ${index === 1 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
-          <span class="showcase-tag"><strong>${escapeHtml(title)}</strong>${price ? `<em>${escapeHtml(price)}</em>` : ""}</span>
+          <span class="showcase-tag"><strong>${escapeHtml(title)}</strong>${price ? `<em>${price}</em>` : ""}</span>
         </a>`;
     }).join("");
     showcase.closest(".home-hero")?.classList.add("has-showcase");

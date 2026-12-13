@@ -890,3 +890,11 @@
     transition: none !important;
   }
 }
+
+/* Sale price: crossed-out 'was' price */
+.na-price .was-price,
+.showcase-tag em .was-price {
+  opacity: 0.6;
+  font-weight: 400;
+  margin-right: 0.2em;
+}

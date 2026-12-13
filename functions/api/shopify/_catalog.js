@@ -22,6 +22,7 @@ const CATALOG_QUERY = `
           nodes {
             id title availableForSale quantityAvailable
             price { amount }
+            compareAtPrice { amount }
             selectedOptions { name value }
           }
         }
@@ -110,11 +111,19 @@ export function mapShopifyProduct(product, index = 0, now = Date.now()) {
   }
   const sizeLabel = SIZE_ORDER.filter(size => sizes[size]).join(", ");
   const available = Object.keys(sizes).length > 0;
-  const prices = variants
+  const priced = variants
     .filter(({ variant }) => !available || variantStock(variant) > 0)
-    .map(({ variant }) => Number(variant.price?.amount))
-    .filter(Number.isFinite);
-  const price = prices.length ? Math.min(...prices) : 0;
+    .map(({ variant }) => ({
+      price: Number(variant.price?.amount),
+      compareAt: Number(variant.compareAtPrice?.amount)
+    }))
+    .filter(entry => Number.isFinite(entry.price));
+  const price = priced.length ? Math.min(...priced.map(entry => entry.price)) : 0;
+  // "Was" price shown crossed out: only when Shopify has a compare-at price above the sale price.
+  const compareAts = priced
+    .filter(entry => entry.price === price && Number.isFinite(entry.compareAt) && entry.compareAt > price)
+    .map(entry => entry.compareAt);
+  const compareAtPrice = compareAts.length ? Math.max(...compareAts) : null;
   const created = Date.parse(product.createdAt || "");
   const isNew = tags.has("new") || tags.has("new-arrival")
     || (Number.isFinite(created) && now - created < NEW_ARRIVAL_DAYS * 86400000);
@@ -132,6 +141,7 @@ export function mapShopifyProduct(product, index = 0, now = Date.now()) {
     base_price: price,
     website_price: price,
     price,
+    compare_at_price: compareAtPrice,
     available,
     featured: tags.has("featured"),
     featured_order: 0,
@@ -191,6 +201,7 @@ export function itemToRow(item) {
     ebay_price: null,
     facebook_price: null,
     website_price: item.price,
+    compare_at_price: item.compare_at_price ?? null,
     shopify_pilot_enabled: 1,
     shopify_product_id: item.shopify_product_id,
     shopify_variants_json: JSON.stringify(Object.entries(item.variant_ids || {}).map(([size, variant_id]) => ({ size, variant_id }))),
