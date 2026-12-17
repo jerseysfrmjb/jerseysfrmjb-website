@@ -1,4 +1,4 @@
-const STOREFRONT_STYLE_VERSION = "holiday-3";
+const STOREFRONT_STYLE_VERSION = "holiday-4";
 
 document.querySelectorAll('link[rel="stylesheet"][href*="styles.css"]').forEach(stylesheet => {
   const url = new URL(stylesheet.href, window.location.href);

@@ -767,12 +767,12 @@ export function renderProductPage(model) {
   <script type="application/ld+json">${jsonForHtml(breadcrumbs)}</script>
   <script type="application/ld+json">${jsonForHtml(faqSchema(faqs))}</script>
   <link rel="preconnect" href="https://cdn.shopify.com">
-  <link rel="stylesheet" href="/styles.css?v=holiday-3">
+  <link rel="stylesheet" href="/styles.css?v=holiday-4">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-3" defer></script>
-  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-3" defer></script>' : ""}
+  <script src="/storefront.js?v=holiday-4" defer></script>
+  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-4" defer></script>' : ""}
 </head>
 <body class="product-page-body has-mobile-product-actions">
   ${holidayBannerMarkup()}
@@ -806,7 +806,7 @@ export function renderProductPage(model) {
         </div>
         <h1>${escapeHtml(model.title)}</h1>
         <p class="product-detail-description">${escapeHtml(model.description)}</p>
-        ${model.reviewSummary?.count > 0 ? `<p class="product-rating-summary" aria-label="${escapeHtml(`${Number(model.reviewSummary.rating).toFixed(1)} out of 5 from ${model.reviewSummary.count} approved reviews`)}"><span aria-hidden="true">★★★★★</span> ${escapeHtml(Number(model.reviewSummary.rating).toFixed(1))} · ${escapeHtml(model.reviewSummary.count)} approved ${model.reviewSummary.count === 1 ? "review" : "reviews"}</p>` : `<a class="product-rating-summary store-rating-summary" href="/#reviews" aria-label="100+ five-star reviews from buyers on eBay, Depop, and Poshmark"><span aria-hidden="true">★★★★★</span> 100+ five-star reviews from eBay, Depop &amp; Poshmark</a>`}
+        ${model.reviewSummary?.count > 0 ? `<p class="product-rating-summary" aria-label="${escapeHtml(`${Number(model.reviewSummary.rating).toFixed(1)} out of 5 from ${model.reviewSummary.count} approved reviews`)}"><span aria-hidden="true">★★★★★</span> ${escapeHtml(Number(model.reviewSummary.rating).toFixed(1))} · ${escapeHtml(model.reviewSummary.count)} approved ${model.reviewSummary.count === 1 ? "review" : "reviews"}</p>` : `<a class="product-rating-summary store-rating-summary" href="/#reviews" aria-label="100+ five-star reviews from buyers on eBay and Depop"><span aria-hidden="true">★★★★★</span> 100+ five-star reviews from eBay &amp; Depop</a>`}
         <dl class="product-facts">
           ${linkedFact("Player", model.identity.player, model.entityLinks.player)}
           ${linkedFact("Team / country", model.identity.teamCountry, model.entityLinks.team)}
@@ -860,11 +860,11 @@ export function renderProductNotFound(siteOrigin = DEFAULT_SITE_ORIGIN) {
   <meta name="description" content="This jersey could not be found in the current JerseysFrmJB inventory.">
   <meta name="robots" content="noindex,follow">
   <link rel="canonical" href="${escapeHtml(`${origin}/shop-all`)}">
-  <link rel="stylesheet" href="/styles.css?v=holiday-3">
+  <link rel="stylesheet" href="/styles.css?v=holiday-4">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-3" defer></script>
+  <script src="/storefront.js?v=holiday-4" defer></script>
 </head>
 <body class="product-page-body">
   ${headerMarkup()}
