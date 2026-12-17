@@ -5,7 +5,8 @@ import {
   inferCompetition,
   inferProductIdentity,
   productLandingUrl,
-  slugifySeo
+  slugifySeo,
+  US_SHIPPING_PRICE
 } from "../api/catalog/_products.js";
 
 const DEFAULT_SITE_ORIGIN = "https://jerseysfrmjb.com";
@@ -330,6 +331,11 @@ function structuredProduct(model) {
       price: model.shopify.price.toFixed(2),
       priceCurrency: "USD",
       availability: model.availabilityUrl,
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingRate: { "@type": "MonetaryAmount", value: US_SHIPPING_PRICE.toFixed(2), currency: "USD" },
+        shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" }
+      },
       seller: { "@type": "Organization", name: "JerseysFrmJB", url: model.siteOrigin }
     }] : []),
     ...model.marketplaces.flatMap(marketplace => {
@@ -498,7 +504,7 @@ function shopifyCheckoutMarkup(model) {
         <button type="button" data-shopify-add>Add to Cart</button>
         <button type="button" data-shopify-buy-now>Buy It Now</button>
       </div>
-      <small class="shopify-security-note">Payment and shipping details are handled securely by Shopify.</small>
+      <small class="shopify-security-note">$${US_SHIPPING_PRICE} US shipping (USPS Ground Advantage). Payment and shipping details are handled securely by Shopify.</small>
       <p class="shopify-checkout-status" data-shopify-status role="status"></p>
     </section>`;
 }

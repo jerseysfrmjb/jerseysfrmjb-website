@@ -23,6 +23,8 @@ export const CSV_COLUMNS = [
   "availability",
   "condition",
   "price",
+  "sale_price",
+  "shipping",
   "facebook_price",
   "currency",
   "link",
@@ -375,6 +377,9 @@ export function buildCatalogProducts(rows = [], options = {}) {
       imageRevision(row.updated_at)
     );
     if (!images.image_link) return [];
+    // Shopify compare-at price is the regular price; Google shows the lower one as a sale.
+    const compareAt = numericPrice(row.compare_at_price);
+    const onSale = compareAt !== null && compareAt > price.amount;
 
     return [{
       id,
@@ -382,7 +387,9 @@ export function buildCatalogProducts(rows = [], options = {}) {
       description: productDescription(row, identity, availableSizes),
       availability: quantity > 0 ? "in stock" : "out of stock",
       condition: "new",
-      price: `${price.amount.toFixed(2)} ${CURRENCY}`,
+      price: `${(onSale ? compareAt : price.amount).toFixed(2)} ${CURRENCY}`,
+      sale_price: onSale ? `${price.amount.toFixed(2)} ${CURRENCY}` : "",
+      shipping: US_SHIPPING,
       facebook_price: price.amount.toFixed(2),
       price_source: price.source,
       currency: CURRENCY,
@@ -405,6 +412,10 @@ export function buildCatalogProducts(rows = [], options = {}) {
     }];
   });
 }
+
+// Flat USPS Ground Advantage rate set in Shopify (US market). Keep in sync with Shopify shipping.
+export const US_SHIPPING_PRICE = 4;
+const US_SHIPPING = `US:::${US_SHIPPING_PRICE.toFixed(2)} ${CURRENCY}`;
 
 // Google Merchant Center rejects item IDs over 50 characters. Short IDs stay as they are;
 // longer ones are cut and given a stable 8-character hash so they never collide or change.

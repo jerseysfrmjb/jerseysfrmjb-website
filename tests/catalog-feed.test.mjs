@@ -100,6 +100,16 @@ assert.equal(payload.currency, "USD");
 assert.equal(payload.product_count, 3, "products without a valid main image are skipped");
 
 const facebookProduct = payload.products.find(product => product.id === facebookItem.id);
+// Sale pricing: Shopify compare-at becomes the regular price, current price becomes sale_price.
+const [saleProduct] = buildCatalogProducts([inventoryRow(fallbackItem, { website_price: 50, compare_at_price: 55 })]);
+assert.equal(saleProduct.price, "55.00 USD");
+assert.equal(saleProduct.sale_price, "50.00 USD");
+assert.equal(saleProduct.facebook_price, "50.00");
+assert.equal(saleProduct.shipping, "US:::4.00 USD");
+const [regularProduct] = buildCatalogProducts([inventoryRow(fallbackItem, { website_price: 50, compare_at_price: 50 })]);
+assert.equal(regularProduct.price, "50.00 USD");
+assert.equal(regularProduct.sale_price, "");
+assert.ok(CSV_COLUMNS.includes("sale_price") && CSV_COLUMNS.includes("shipping"));
 const fallbackProduct = payload.products.find(product => product.id === fallbackItem.id);
 const soldOutProduct = payload.products.find(product => product.id === soldOutItem.id);
 
