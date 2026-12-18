@@ -5,6 +5,8 @@ import {
   inferCompetition,
   inferProductIdentity,
   productLandingUrl,
+  seoPlayerName,
+  seoTeamName,
   slugifySeo,
   US_SHIPPING_PRICE
 } from "../api/catalog/_products.js";
@@ -301,13 +303,14 @@ export function buildProductPageModel(row = {}, options = {}) {
       teamCountry: identity.team_country || "Not specified"
     },
     entityLinks: {
-      player: identity.player ? `/players/${slugifySeo(identity.player)}` : "",
-      team: identity.team_country ? `/teams/${slugifySeo(identity.team_country)}` : "",
+      player: seoPlayerName(identity.player) ? `/players/${slugifySeo(seoPlayerName(identity.player))}` : "",
+      team: seoTeamName(identity.team_country) ? `/teams/${slugifySeo(seoTeamName(identity.team_country))}` : "",
       competition: competition ? `/competitions/${slugifySeo(competition)}` : ""
     },
     season,
     competition,
     available,
+    stockCount: quantity,
     availabilityUrl: available
       ? "https://schema.org/InStock"
       : "https://schema.org/OutOfStock",
@@ -498,12 +501,14 @@ function shopifyCheckoutMarkup(model) {
   return `
     <section class="shopify-checkout-card" id="website-checkout" data-shopify-product data-product-id="${escapeHtml(model.id)}" data-product-name="${escapeHtml(model.title)}" data-product-price="${escapeHtml(model.shopify.price.toFixed(2))}">
       <div class="product-section-heading"><span>Secure Shopify checkout</span><h2>${salePriceMarkup(model.shopify)}</h2></div>
+      ${model.stockCount > 0 && model.stockCount <= 2 ? `<p class="stock-note">Only ${escapeHtml(model.stockCount)} left</p>` : ""}
       <p>Choose an available size, then add it to your website cart or buy it now.</p>
       <label><span>Size</span><select data-shopify-size required><option value="">Choose a size</option>${model.shopify.sizes.map(size => `<option value="${escapeHtml(size.name)}">${escapeHtml(size.label)}</option>`).join("")}</select></label>
       <div class="shopify-checkout-actions">
         <button type="button" data-shopify-add>Add to Cart</button>
         <button type="button" data-shopify-buy-now>Buy It Now</button>
       </div>
+      <a class="checkout-trust-row" href="/#reviews"><span class="checkout-trust-stars" aria-hidden="true">★★★★★</span> 100+ five-star reviews · 300+ jerseys sold · Same or next day shipping</a>
       <small class="shopify-security-note">$${US_SHIPPING_PRICE} US shipping (USPS Ground Advantage). Payment and shipping details are handled securely by Shopify.</small>
       <p class="shopify-checkout-status" data-shopify-status role="status"></p>
     </section>`;
@@ -767,12 +772,12 @@ export function renderProductPage(model) {
   <script type="application/ld+json">${jsonForHtml(breadcrumbs)}</script>
   <script type="application/ld+json">${jsonForHtml(faqSchema(faqs))}</script>
   <link rel="preconnect" href="https://cdn.shopify.com">
-  <link rel="stylesheet" href="/styles.css?v=holiday-4">
+  <link rel="stylesheet" href="/styles.css?v=holiday-5">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-4" defer></script>
-  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-4" defer></script>' : ""}
+  <script src="/storefront.js?v=holiday-5" defer></script>
+  ${model.shopify?.available ? '<script src="/shopify-cart.js?v=holiday-5" defer></script>' : ""}
 </head>
 <body class="product-page-body has-mobile-product-actions">
   ${holidayBannerMarkup()}
@@ -860,11 +865,11 @@ export function renderProductNotFound(siteOrigin = DEFAULT_SITE_ORIGIN) {
   <meta name="description" content="This jersey could not be found in the current JerseysFrmJB inventory.">
   <meta name="robots" content="noindex,follow">
   <link rel="canonical" href="${escapeHtml(`${origin}/shop-all`)}">
-  <link rel="stylesheet" href="/styles.css?v=holiday-4">
+  <link rel="stylesheet" href="/styles.css?v=holiday-5">
   <link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
   <script src="/meta-pixel.js?v=1" defer></script>
   <script src="/analytics.js?v=conversion-funnel-1" defer></script>
-  <script src="/storefront.js?v=holiday-4" defer></script>
+  <script src="/storefront.js?v=holiday-5" defer></script>
 </head>
 <body class="product-page-body">
   ${headerMarkup()}

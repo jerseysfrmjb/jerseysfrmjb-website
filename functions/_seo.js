@@ -6,7 +6,10 @@ import {
   inferCompetition,
   inferProductIdentity,
   productLandingUrl,
-  slugifySeo
+  seoPlayerName,
+  seoTeamName,
+  slugifySeo,
+  US_SHIPPING_PRICE
 } from "./api/catalog/_products.js";
 
 const DEFAULT_SITE_ORIGIN = "https://jerseysfrmjb.com";
@@ -160,8 +163,8 @@ export function buildSeoProduct(row = {}, options = {}) {
     category: categoryDetails(row.category),
     categoryKey: String(row.category || ""),
     identity: {
-      player: inferred.player,
-      teamCountry: inferred.team_country
+      player: seoPlayerName(inferred.player),
+      teamCountry: seoTeamName(inferred.team_country)
     },
     competition: inferCompetition(title, row.category),
     season: extractSeason(title),
@@ -183,6 +186,14 @@ export function buildSeoProduct(row = {}, options = {}) {
   product.primaryPrice = marketplaceDefinitions.map(item => item.price)
     .concat([numericPrice(row.website_price), numericPrice(row.base_price)])
     .find(price => price !== null) ?? null;
+  // Website (Shopify) price, crossed-out regular price and real stock for the cards.
+  product.websitePrice = numericPrice(row.website_price) ?? numericPrice(row.base_price);
+  const compareAt = numericPrice(row.compare_at_price);
+  product.compareAt = compareAt !== null && product.websitePrice !== null && compareAt > product.websitePrice ? compareAt : null;
+  const stock = parseJson(row.sizes_json, {});
+  const stockCount = Object.values(stock || {}).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
+  product.stockCount = Math.max(stockCount, product.available ? Number(row.quantity) || 0 : 0);
+  product.retro = row.category === "retro" || /\bretro\b/i.test(title);
   product.images = productImages(row, product, siteOrigin);
   return product;
 }
@@ -240,6 +251,20 @@ export function entityCollections(products = []) {
   };
 }
 
+// Old page addresses (e.g. /players/cristiano-ronaldo-7, /teams/psg-retro) map to the
+// merged page (/players/cristiano-ronaldo, /teams/psg) so links already indexed keep working.
+export function canonicalEntitySlug(kind, slug = "") {
+  let value = String(slug || "").toLowerCase().replace(/^children-/, "");
+  if (kind === "players") return value.replace(/-\d+$/, "");
+  if (kind !== "teams") return value;
+  let previous;
+  do {
+    previous = value;
+    value = value.replace(/-(retro|pink|fifth|fourth|third|away|home|kit|size-\d+)$/, "");
+  } while (value !== previous);
+  return value;
+}
+
 export function entityProducts(products = [], kind, slug) {
   const key = String(slug || "").toLowerCase();
   return products.filter(product => {
@@ -295,11 +320,62 @@ function joinNatural(values = [], limit = 4) {
   return `${list.slice(0, -1).join(", ")}, and ${list.at(-1)}`;
 }
 
-function collectionIntroduction(products, kind, name) {
+function money(value) {
+  return `$${Number(value).toFixed(2).replace(/\.00$/, "")}`;
+}
+
+// "Cristiano Ronaldo 7 | Manchester United 2007/08 Home Retro Short Sleeve Jersey/Kit (Medium)"
+// -> "Manchester United 2007/08 Home Retro Short Sleeve"
+function shortDesign(title = "") {
+  return String(title).split("|").pop()
+    .replace(/\bjersey\s*\/?\s*kit\b.*$/i, "")
+    .replace(/\((?:[^)]*)\)/g, "")
+    .replace(/\bfan version\b/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function lowestPrice(products = []) {
+  const prices = products.filter(product => product.available && product.websitePrice !== null).map(product => product.websitePrice);
+  return prices.length ? Math.min(...prices) : null;
+}
+
+function retroLabel(products = []) {
+  const retro = products.filter(product => product.retro).length;
+  if (!retro) return "";
+  return retro === products.length ? "Retro" : "Retro & Current";
+}
+
+export function collectionTitle(products, name) {
+  const style = retroLabel(products);
+  const from = lowestPrice(products);
+  const base = style === "Retro" ? `${name} Retro Jerseys` : style ? `${name} Jerseys: Retro & Current` : `${name} Jerseys`;
+  return `${base}${from !== null ? ` | From ${money(from)}` : ""} | JerseysFrmJB`;
+}
+
+function collectionMetaDescription(products, name, checkoutLive) {
+  const from = lowestPrice(products);
+  const designs = joinNatural(products.filter(product => product.available).map(product => shortDesign(product.title)), 2);
+  const text = `${name} jerseys${from !== null ? ` from ${money(from)}` : ""}${designs ? `: ${designs}` : ""}. ${checkoutLive ? `$${US_SHIPPING_PRICE} US shipping and secure checkout at JerseysFrmJB.` : "Shop JerseysFrmJB."}`;
+  return text.length > 160 ? `${text.slice(0, 157).replace(/\s+\S*$/, "")}...` : text;
+}
+
+function collectionIntroduction(products, kind, name, checkoutLive = false) {
   const teams = joinNatural(products.map(product => product.identity.teamCountry), 3);
   const players = joinNatural(products.map(product => product.identity.player), 4);
   const seasons = joinNatural(products.map(product => product.season), 3);
   const designs = joinNatural(products.map(product => product.title), 2);
+  if (checkoutLive) {
+    const available = products.filter(product => product.available);
+    const list = joinNatural(available.map(product => shortDesign(product.title)), 4);
+    const from = lowestPrice(products);
+    const context = kind === "players"
+      ? (teams ? ` from ${teams}` : "")
+      : (players ? `, with names like ${players}` : "");
+    const buying = `${from !== null ? `Prices start at ${money(from)}, ` : ""}US shipping is a flat $${US_SHIPPING_PRICE}, and you can check out securely right here on the site.`;
+    if (!available.length) return `${name} jerseys from JerseysFrmJB are sold out right now. Browse the rest of the collection for similar retro and current shirts.`;
+    return `Shop ${name} jerseys${context} at JerseysFrmJB. In stock now: ${list}. Every jersey has its own page with front and back photos and the sizes that are left. ${buying}`;
+  }
   const variant = [...name].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 3;
   if (kind === "teams") {
     const variants = [
@@ -337,8 +413,24 @@ function collectionFaqs(kind, name, checkoutLive = false) {
       answer: checkoutLive
         ? "Open a jersey page, add your size to the cart, and check out securely on Shopify."
         : "Shopify checkout and eBay are temporarily unavailable. Available jerseys can be purchased through the linked Depop listing."
-    }
+    },
+    ...(checkoutLive ? [{
+      question: "How much is shipping?",
+      answer: `US orders ship with USPS Ground Advantage for a flat $${US_SHIPPING_PRICE}. Tracking is sent by email once your jersey ships.`
+    }] : [])
   ];
+}
+
+function stockNote(product) {
+  return product.available && product.stockCount > 0 && product.stockCount <= 2
+    ? `<p class="stock-note">Only ${product.stockCount} left</p>`
+    : "";
+}
+
+function cardPrice(product) {
+  if (!product.available || product.websitePrice === null) return "";
+  const was = product.compareAt !== null ? `<s>${escapeHtml(money(product.compareAt))}</s> ` : "";
+  return `<p class="seo-card-price">${was}<strong>${escapeHtml(money(product.websitePrice))}</strong></p>`;
 }
 
 function productCard(product) {
@@ -364,8 +456,9 @@ function productCard(product) {
         <span>${escapeHtml(product.category.label)}</span>
         <h2><a href="${escapeHtml(product.canonicalUrl)}">${escapeHtml(product.title)}</a></h2>
         <a class="product-details-button" href="${escapeHtml(product.canonicalUrl)}" aria-label="View jersey details for ${escapeHtml(product.title)}">View Jersey Details <span aria-hidden="true">&rarr;</span></a>
+        ${cardPrice(product)}${stockNote(product)}
         <p>${product.available ? `Available sizes: ${escapeHtml(sizes)}` : "Sold out"}</p>
-        ${prices ? `<strong>${escapeHtml(prices)}</strong>` : ""}
+        ${prices && product.websitePrice === null ? `<strong>${escapeHtml(prices)}</strong>` : ""}
       </div>
     </article>`;
 }
@@ -501,14 +594,18 @@ function footerMarkup() {
     </div></footer>`;
 }
 
-export function renderSeoCollectionPage(products, kind, options = {}) {
+export function renderSeoCollectionPage(allProducts, kind, options = {}) {
+  // In-stock jerseys first, so visitors (and Google) see what can be bought.
+  const products = [...allProducts].sort((a, b) => Number(b.available) - Number(a.available));
   const name = entityName(products, kind);
   if (!name) return "";
   const siteOrigin = normalizeSiteOrigin(options.siteOrigin);
   const slug = slugifySeo(name);
   const canonicalUrl = `${siteOrigin}/${kind}/${slug}`;
-  const description = collectionIntroduction(products, kind, name);
   const checkoutLive = options.checkoutLive === true;
+  const introduction = collectionIntroduction(products, kind, name, checkoutLive);
+  const description = checkoutLive ? collectionMetaDescription(products, name, checkoutLive) : introduction;
+  const pageTitle = checkoutLive ? collectionTitle(products, name) : `${name} Jerseys | JerseysFrmJB`;
   const faqs = collectionFaqs(kind, name, checkoutLive);
   const schema = collectionSchema(products, kind, name, canonicalUrl, description);
   const heroImage = products[0]?.images?.front?.src || `${siteOrigin}/assets/jerseysfrmjb-logo.jpg`;
@@ -516,27 +613,27 @@ export function renderSeoCollectionPage(products, kind, options = {}) {
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(name)} Jerseys | JerseysFrmJB</title>
+  <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
   <meta property="og:type" content="website"><meta property="og:site_name" content="JerseysFrmJB">
-  <meta property="og:title" content="${escapeHtml(name)} Jerseys | JerseysFrmJB">
+  <meta property="og:title" content="${escapeHtml(pageTitle)}">
   <meta property="og:description" content="${escapeHtml(description)}"><meta property="og:url" content="${escapeHtml(canonicalUrl)}">
   <meta property="og:image" content="${escapeHtml(heroImage)}"><meta property="og:image:alt" content="${escapeHtml(`${name} jersey collection at JerseysFrmJB`)}">
-  <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(name)} Jerseys | JerseysFrmJB">
+  <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(pageTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${escapeHtml(heroImage)}">
   <script type="application/ld+json">${jsonForHtml(schema)}</script>
   <script type="application/ld+json">${jsonForHtml(faqSchema(faqs))}</script>
-  <link rel="stylesheet" href="/styles.css?v=holiday-4"><link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
-  <script src="/meta-pixel.js?v=1" defer></script><script src="/analytics.js?v=conversion-funnel-1" defer></script><script src="/storefront.js?v=holiday-4" defer></script>
+  <link rel="stylesheet" href="/styles.css?v=holiday-5"><link rel="stylesheet" href="/design-preview.css?v=mobile-grid-2">
+  <script src="/meta-pixel.js?v=1" defer></script><script src="/analytics.js?v=conversion-funnel-1" defer></script><script src="/storefront.js?v=holiday-5" defer></script>
 </head>
 <body class="seo-collection-body"${checkoutLive ? " data-checkout-live" : ""}>
   ${holidayBannerMarkup()}
   ${headerMarkup(checkoutLive)}
   <main class="seo-collection-main">
     <nav class="product-breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>${escapeHtml(kindLabel(kind))}</span><span aria-hidden="true">/</span><span aria-current="page">${escapeHtml(name)}</span></nav>
-    <header class="seo-collection-hero"><span>${escapeHtml(kindLabel(kind))} collection</span><h1>${escapeHtml(name)} Jerseys</h1><p>${escapeHtml(description)}</p></header>
+    <header class="seo-collection-hero"><span>${escapeHtml(kindLabel(kind))} collection</span><h1>${escapeHtml(name)} Jerseys</h1><p>${escapeHtml(introduction)}</p></header>
     <section class="seo-context-panel" aria-label="Explore related jersey collections">${entityLinks(products, kind)}</section>
     <section class="seo-product-grid" aria-label="${escapeHtml(name)} jerseys">${products.map(productCard).join("")}</section>
     <section class="seo-faq" aria-labelledby="seo-faq-heading"><span>Buying guide</span><h2 id="seo-faq-heading">${escapeHtml(name)} jersey questions</h2>${faqs.map(faq => `<details><summary>${escapeHtml(faq.question)}</summary><p>${escapeHtml(faq.answer)}</p></details>`).join("")}</section>
@@ -548,7 +645,7 @@ export function renderSeoCollectionPage(products, kind, options = {}) {
 
 export function renderSeoNotFound(siteOrigin = DEFAULT_SITE_ORIGIN) {
   const origin = normalizeSiteOrigin(siteOrigin);
-  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jersey Collection Not Found | JerseysFrmJB</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="${escapeHtml(`${origin}/shop-all`)}"><link rel="stylesheet" href="/styles.css?v=holiday-4"><script src="/meta-pixel.js?v=1" defer></script><script src="/analytics.js?v=conversion-funnel-1" defer></script><script src="/storefront.js?v=holiday-4" defer></script></head><body class="product-page-body">${headerMarkup()}<main class="product-page-main"><section class="product-not-found"><span>Collection update</span><h1>That jersey collection is not available.</h1><p>Browse the current inventory to find another team, player, or competition.</p><a href="/shop-all">Browse Current Jerseys</a></section></main>${footerMarkup()}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jersey Collection Not Found | JerseysFrmJB</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="${escapeHtml(`${origin}/shop-all`)}"><link rel="stylesheet" href="/styles.css?v=holiday-5"><script src="/meta-pixel.js?v=1" defer></script><script src="/analytics.js?v=conversion-funnel-1" defer></script><script src="/storefront.js?v=holiday-5" defer></script></head><body class="product-page-body">${headerMarkup()}<main class="product-page-main"><section class="product-not-found"><span>Collection update</span><h1>That jersey collection is not available.</h1><p>Browse the current inventory to find another team, player, or competition.</p><a href="/shop-all">Browse Current Jerseys</a></section></main>${footerMarkup()}</body></html>`;
 }
 
 export function entityLink(kind, name) {

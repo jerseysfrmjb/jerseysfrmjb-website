@@ -6387,3 +6387,13 @@ article .card-checkout p.card-checkout-status{display:block;margin:0;padding:0;b
 article .card-checkout p.card-checkout-status:empty{display:none}
 .card-depop-link{justify-self:center;font-size:12px;font-weight:700;color:#5c514c;text-decoration:underline;text-underline-offset:3px}
 .card-depop-link:hover{color:var(--maroon)}@media(max-width:780px){.featured-card .card-checkout{gap:6px;margin-top:8px;padding-top:8px}article.featured-card .card-checkout p.card-price{gap:3px}article.featured-card .card-checkout p.card-price strong{font-size:17px}.featured-card .card-checkout .card-price s{font-size:11px}.featured-card .card-checkout .card-price em{font-size:8px;padding:2px 6px}.featured-card .card-add-button{font-size:10px;letter-spacing:.4px;padding:10px 6px;white-space:nowrap}.featured-card .card-depop-link{font-size:10px;text-align:center}}
+/* Low-stock note ("Only 2 left"), review row under Add to Cart, prices on team/player page cards */
+article .card-checkout p.stock-note,.stock-note{display:block;margin:0;padding:0;background:none;text-align:center;font-size:12px;font-weight:800;letter-spacing:.3px;color:#b3261e}
+section.shopify-checkout-card p.stock-note{text-align:left;font-size:14px;margin:-4px 0 4px;color:#b3261e;font-weight:800}
+.checkout-trust-row{display:block;margin-top:10px;font-size:13px;font-weight:600;color:#5c514c;text-decoration:none;line-height:1.4}
+.checkout-trust-row:hover{color:var(--maroon);text-decoration:underline}
+.checkout-trust-stars{color:#e0a100;letter-spacing:1px;margin-right:4px}
+.seo-product-card-copy p.seo-card-price{display:flex;align-items:baseline;gap:6px;margin:2px 0 0;font-size:14px}
+.seo-product-card-copy p.seo-card-price s{color:#8a807b}
+.seo-product-card-copy p.seo-card-price strong{color:var(--maroon);font-size:20px;line-height:1}
+.seo-product-card-copy p.stock-note{text-align:left;color:#b3261e;font-weight:800;font-size:12px;margin:0}

@@ -1,4 +1,4 @@
-const STOREFRONT_STYLE_VERSION = "holiday-4";
+const STOREFRONT_STYLE_VERSION = "holiday-5";
 
 document.querySelectorAll('link[rel="stylesheet"][href*="styles.css"]').forEach(stylesheet => {
   const url = new URL(stylesheet.href, window.location.href);
@@ -528,9 +528,12 @@ function renderWebsiteCheckout(item = {}, available = true) {
     ? `<input type="hidden" data-shopify-size value="${escapeHtml(sizes[0])}">`
     : `<label class="card-size-select"><span>Size</span><select data-shopify-size><option value="">Choose a size</option>${sizes.map(size => `<option value="${escapeHtml(size)}">${escapeHtml(sizeLabel(size) || size)}</option>`).join("")}</select></label>`;
   const depop = (item.links && item.links.depop) || DEFAULT_PURCHASE_URL;
+  // Real Shopify stock; only shown when 1 or 2 are left.
+  const left = Object.values(item.stock || {}).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
+  const stockNote = left > 0 && left <= 2 ? `<p class="stock-note">Only ${left} left</p>` : "";
   return `
     <div class="card-checkout" data-shopify-product data-product-id="${escapeHtml(item.id || "")}" data-product-name="${escapeHtml(item.name || "")}" data-product-price="${escapeHtml(Number(websiteCheckoutPrice(item)).toFixed(2))}">
-      ${cardPriceMarkup(item)}
+      ${cardPriceMarkup(item)}${stockNote}
       ${sizeField}
       <button class="card-add-button" type="button" data-shopify-add>Add to Cart</button>
       <p class="card-checkout-status" data-shopify-status aria-live="polite"></p>

@@ -215,6 +215,26 @@ export function slugifySeo(value = "") {
     .replace(/^-+|-+$/g, "");
 }
 
+// Names for the /players and /teams search pages: one page per player (any shirt
+// number, adult or kids kit) and one per team (retro, fifth-kit and kids versions
+// share the team page), so Google sees one strong page instead of thin duplicates.
+const NOT_A_PLAYER = /^(children|kids?|fc|no name|no number)\b/i;
+
+export function seoPlayerName(value = "") {
+  const name = String(value || "").replace(/^children\s+/i, "").replace(/[\s–—-]+$/, "").replace(/\s+#?\d+$/, "").trim();
+  return !name || NOT_A_PLAYER.test(name) ? "" : name;
+}
+
+export function seoTeamName(value = "") {
+  let name = String(value || "").split("/")[0].replace(/^children\s+/i, "").trim();
+  let previous;
+  do {
+    previous = name;
+    name = name.replace(/\s+(retro|pink|fifth|fourth|third|away|home|kit|size\s*\d+)$/i, "").trim();
+  } while (name !== previous);
+  return name;
+}
+
 export function extractSeason(value = "") {
   const title = String(value);
   const season = title.match(/\b((?:19|20)\d{2})\/(\d{2,4})\b/);

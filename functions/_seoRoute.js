@@ -1,6 +1,7 @@
 import { catalogFromShopify } from "./api/shopify/_catalog.js";
 import {
   buildSeoProducts,
+  canonicalEntitySlug,
   entityProducts,
   loadSeoRows,
   normalizeSiteOrigin,
@@ -37,7 +38,13 @@ export async function seoCollectionResponse(context, kind) {
     const rows = await loadSeoRows(context.env);
     const products = buildSeoProducts(rows, { siteOrigin: origin });
     const matches = entityProducts(products, kind, slug);
-    if (!matches.length) return htmlResponse(renderSeoNotFound(origin), 404, "no-store");
+    if (!matches.length) {
+      const canonical = canonicalEntitySlug(kind, slug);
+      if (canonical && canonical !== slug && entityProducts(products, kind, canonical).length) {
+        return new Response(null, { status: 301, headers: { Location: `${origin}/${kind}/${canonical}`, "Cache-Control": CACHE_CONTROL } });
+      }
+      return htmlResponse(renderSeoNotFound(origin), 404, "no-store");
+    }
     return htmlResponse(renderSeoCollectionPage(matches, kind, { siteOrigin: origin, checkoutLive: catalogFromShopify(context.env) }));
   } catch {
     return htmlResponse(renderSeoNotFound(origin), 500, "no-store");
